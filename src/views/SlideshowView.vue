@@ -133,9 +133,9 @@ const gestures = createGestureRecognizer({
   onTapRight: whenReady(() => void show.next()),
   onTapLeft: whenReady(() => void show.prev()),
   onTapCenter: whenReady(async () => {
-    // FA-46, E-73: Ist eine Smart-Home-Oberfläche eingetragen, öffnet die
-    // Mitte sie statt zu pausieren. Ob wirklich geöffnet wird, entscheidet
-    // das Backend — nachts (E-79) und auf dem Desktop bleibt es die Pause.
+    // FA-46, E-73, E-79: Ist eine Smart-Home-Oberfläche eingetragen, öffnet die
+    // Mitte sie statt zu pausieren — auch im Nachtmodus (mit temporärer
+    // Tageshelligkeit). Auf dem Desktop bleibt es die Pause.
     if (config.smartHomeEnabled && (await show.openSmartHome(t('smartHome.back')))) return
     await show.togglePlaying()
     // Kein kurzer Hinweis: den Zustand zeigt das Abzeichen, solange er gilt.

@@ -338,8 +338,6 @@
     "qualityHint": "Höhere Qualität braucht mehr Speicherplatz.",
     "language": "Sprache",
     "languageAuto": "Automatisch",
-    "protectSettings": "Einstellungen schützen",
-    "protectSettingsHint": "Öffnen erst nach langem Druck — verhindert versehentliche Bedienung.",
     "remote": "Steuerung im Heimnetz",
     "remoteHint": "Erlaubt Home Assistant und ähnlichen Systemen, die Diashow zu steuern.",
     "remotePort": "Port",

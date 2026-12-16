@@ -331,3 +331,12 @@ describe('Smart Home', () => {
     expect(w.text()).not.toContain('Nur Adressen mit')
   })
 })
+
+describe('System', () => {
+  it('zeigt den entfernten Schalter „Einstellungen schützen“ nicht mehr (E-80)', () => {
+    const w = setup()
+    const labels = w.findAll('.row .label').map((l) => l.text())
+    expect(labels).toContain('Sprache')
+    expect(labels).not.toContain('Einstellungen schützen')
+  })
+})

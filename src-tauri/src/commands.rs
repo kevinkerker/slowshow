@@ -233,12 +233,14 @@ pub fn apply_orientation(state: State<'_, AppState>) {
     crate::orientation::apply(state.config_snapshot().orientation);
 }
 
-/// Öffnet die Smart-Home-Ansicht (FA-46, E-73).
+/// Öffnet die Smart-Home-Ansicht (FA-46, E-73, E-79).
 ///
-/// Liefert `false`, wenn sie nicht geöffnet wurde: keine Adresse, außerhalb
-/// der Aktivzeit (E-79), auf dem Desktop oder ohne JNI-Brücke. Die Oberfläche
-/// schaltet dann wie bisher die Pause um. Ein Fehler wird bewusst nicht
-/// geworfen — ein Tipp auf den Rahmen soll nie mit einer Fehlermeldung enden.
+/// Liefert `false`, wenn sie nicht geöffnet wurde: keine Adresse, auf dem
+/// Desktop oder ohne JNI-Brücke. Die Oberfläche schaltet dann wie bisher die
+/// Pause um. Im Nachtmodus öffnet sie trotzdem und hebt die Helligkeit für die
+/// Dauer der Ansicht temporär auf den Tageswert (E-79). Ein Fehler wird bewusst
+/// nicht geworfen — ein Tipp auf den Rahmen soll nie mit einer Fehlermeldung
+/// enden.
 ///
 /// `label` ist die Aufschrift des Zurück-Knopfs in der Sprache der Oberfläche.
 #[tauri::command]
@@ -249,7 +251,7 @@ pub fn open_smart_home(
 ) -> bool {
     let cfg = state.config_snapshot();
     let display = state.display_state();
-    crate::smart_home::open(&view, &cfg.smart_home, display.slideshow_active, &label)
+    crate::smart_home::open(&view, &cfg.smart_home, &cfg.brightness, display, &label)
 }
 
 /// Jahre und Absender, nach denen sich filtern lässt — mit Anzahl (F5).

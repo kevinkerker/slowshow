@@ -338,8 +338,6 @@
     "qualityHint": "Higher quality needs more storage.",
     "language": "Language",
     "languageAuto": "Automatic",
-    "protectSettings": "Protect settings",
-    "protectSettingsHint": "Open only after a long press — prevents accidental changes.",
     "remote": "Home network control",
     "remoteHint": "Lets Home Assistant and similar systems control the slideshow.",
     "remotePort": "Port",

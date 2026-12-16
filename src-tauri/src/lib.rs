@@ -460,7 +460,15 @@ fn spawn_background_tasks(app: tauri::AppHandle) {
                 .tick_display(&mut last_schedule);
             if last_emitted != Some(current) {
                 // Frontend und Displaybeleuchtung gemeinsam nachziehen (FA-53).
-                brightness::apply(current.brightness);
+                // Ist die Smart-Home-Ansicht im Nachtmodus offen, bleibt ihre
+                // temporäre Tageshelligkeit bis zum Schließen erhalten (E-79).
+                let cfg = display_app.state::<AppState>().config_snapshot();
+                let smart_home_open = display_app
+                    .try_state::<smart_home::SmartHomeView>()
+                    .is_some_and(|v| v.is_open());
+                let hw_brightness =
+                    smart_home::effective_brightness(&cfg.brightness, current, smart_home_open);
+                brightness::apply(hw_brightness);
                 let _ = display_app.emit(events::DISPLAY, current);
                 last_emitted = Some(current);
             }

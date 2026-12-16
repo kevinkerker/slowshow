@@ -371,14 +371,6 @@ async function importConfig() {
           </option>
         </select>
       </SettingRow>
-
-      <SettingRow :label="t('system.protectSettings')" :hint="t('system.protectSettingsHint')">
-        <ToggleSwitch
-          :model-value="cfg.protectSettings"
-          :label="t('system.protectSettings')"
-          @update:model-value="(v) => store.patch((d) => (d.protectSettings = v))"
-        />
-      </SettingRow>
     </section>
 
     <!-- Heimnetz-Steuerung (FA-55). Der Server wird beim Speichern sofort neu

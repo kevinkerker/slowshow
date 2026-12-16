@@ -71,17 +71,19 @@ class SmartHomeOverlay(
 
     /** Die zuletzt **geladene** Einstellungsadresse, nicht die aktuelle Seite. */
     private var loadedUrl = ""
+    /** Nach einem Timeout beim nächsten Öffnen auf die Startadresse zurück (E-75). */
+    private var pendingReset = false
     private var timeoutMs = 120_000L
     private var showButton = true
     private var corner = CORNER_TOP_RIGHT
 
     private val timeout = Runnable {
         Log.i(TAG, "Smart-Home-Ansicht: Zeit ohne Berührung abgelaufen")
-        hide()
+        hide(resetToStart = true)
     }
 
     /**
-     * Zurück-Taste bzw. Zurück-Geste bei offener Ansicht (E-78, vorläufig):
+     * Zurück-Taste bzw. Zurück-Geste bei offener Ansicht (E-78):
      * erst in der Seite zurück, wenn sie einen Verlauf hat, sonst zur Diashow.
      *
      * Wird bei jedem Öffnen neu angemeldet: der `OnBackPressedDispatcher` fragt
@@ -112,7 +114,9 @@ class SmartHomeOverlay(
         buttonText?.text = label
         button?.contentDescription = label
 
-        if (url != loadedUrl) {
+        val needsLoad = url != loadedUrl || (pendingReset && view.url != url)
+        pendingReset = false
+        if (needsLoad) {
             loadedUrl = url
             view.loadUrl(url)
         }
@@ -143,6 +147,7 @@ class SmartHomeOverlay(
         val view = webView ?: return
         if (url != loadedUrl) {
             loadedUrl = url
+            pendingReset = false
             view.loadUrl(url)
         }
         if (isVisible) restartTimeout()
@@ -153,11 +158,19 @@ class SmartHomeOverlay(
      * angehalten: `WebView.onPause` meldet der Seite „verborgen“, Kamerabilder
      * und Animationen ruhen. Bewusst **nicht** `pauseTimers` — das hielte alle
      * WebViews der App an, auch die Diashow.
+     *
+     * @param resetToStart `true` nach Inaktivitäts-Timeout: beim nächsten
+     *   Öffnen kehrt die Ansicht auf die Startadresse zurück, falls sie auf
+     *   einer Unterseite steht (E-75). Bei manuellem Schließen (`false`) bleibt
+     *   die letzte Seite erhalten.
      */
-    fun hide() {
+    fun hide(resetToStart: Boolean = false) {
         val root = container ?: return
         if (root.visibility != View.VISIBLE) return
         handler.removeCallbacks(timeout)
+        if (resetToStart) {
+            pendingReset = true
+        }
         root.visibility = View.GONE
         webView?.onPause()
         backCallback.isEnabled = false
@@ -217,6 +230,7 @@ class SmartHomeOverlay(
         button = null
         buttonText = null
         loadedUrl = ""
+        pendingReset = false
         try {
             CookieManager.getInstance().flush()
         } catch (e: Throwable) {
@@ -321,7 +335,7 @@ class SmartHomeOverlay(
     }
 
     /**
-     * Der Knopf „Diashow“ (E-77, vorläufig).
+     * Der Knopf „Diashow“ (E-77).
      *
      * Gestaltet wie die Pillen der Diashow (`.toast`, `.paused` in
      * `SlideshowView.vue`): `--ss-overlay-scrim` als Fläche, 1 dp

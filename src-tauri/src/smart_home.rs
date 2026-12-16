@@ -23,19 +23,20 @@
 //! ein No-op mit `false` — der Desktop-Build darf am Feature weder abstürzen
 //! noch einen Fehler werfen (Lastenheft 1.3).
 
-use crate::model::{ButtonCorner, SmartHomeConfig};
+use crate::model::{BrightnessConfig, ButtonCorner, SmartHomeConfig};
+use crate::schedule::DisplayState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
-/// Kürzeste Zeit bis zur Rückkehr zur Diashow (E-76, vorläufig).
+/// Kürzeste Zeit bis zur Rückkehr zur Diashow (E-76).
 ///
 /// Darunter schlösse sich die Ansicht, während jemand noch liest, welcher
 /// Schalter welcher ist.
 pub const TIMEOUT_MIN_SECS: u32 = 30;
-/// Längste Zeit bis zur Rückkehr (E-76, vorläufig) — dieselbe Obergrenze wie
+/// Längste Zeit bis zur Rückkehr (E-76) — dieselbe Obergrenze wie
 /// die Anzeigedauer eines Bildes (FA-02).
 pub const TIMEOUT_MAX_SECS: u32 = 1800;
-/// Voreinstellung (E-76, vorläufig): zwei Minuten, wie das Zeitlimit des
+/// Voreinstellung (E-76): zwei Minuten, wie das Zeitlimit des
 /// Kamera-Livebilds (E-67).
 pub const TIMEOUT_DEFAULT_SECS: u32 = 120;
 
@@ -99,24 +100,36 @@ impl OpenRequest {
 /// Entscheidet, ob ein Tipp in die Mitte die Ansicht öffnet (E-73, E-79).
 ///
 /// `None` heißt: es bleibt beim bisherigen Verhalten, der Tipp schaltet die
-/// Pause um. Das gilt
-///
-/// - ohne eingetragene Adresse — ohne URL bleibt alles wie bisher (E-73);
-/// - außerhalb der Aktivzeit bzw. im Ruhemodus (E-79, vorläufig): dort steht
-///   die Fensterhelligkeit auf 1 % (`schedule::NIGHT_BRIGHTNESS`), die Seite
-///   wäre kaum zu lesen, und der Schirm soll nachts dunkel bleiben (FA-54).
+/// Pause um. Das gilt nur ohne eingetragene Adresse (E-73). Auch außerhalb
+/// der Aktivzeit bzw. im Ruhemodus öffnet der Tipp die Ansicht und hebt die
+/// Helligkeit für deren Dauer temporär auf den Tageswert (E-79).
 ///
 /// Die Werte werden hier noch einmal geklemmt, obwohl `AppConfig::clamp` das
 /// schon tut — die WebView soll nie eine Adresse bekommen, die nicht durch
 /// [`sanitize_url`] gegangen ist, egal auf welchem Weg sie in die Konfiguration
 /// kam.
-pub fn plan_open(cfg: &SmartHomeConfig, slideshow_active: bool) -> Option<OpenRequest> {
-    if !slideshow_active {
-        return None;
-    }
+pub fn plan_open(cfg: &SmartHomeConfig) -> Option<OpenRequest> {
     let mut cfg = cfg.clone();
     cfg.clamp();
     cfg.is_enabled().then(|| OpenRequest::from_config(&cfg))
+}
+
+/// Effektive Displayhelligkeit unter Berücksichtigung der Smart-Home-Ansicht (E-79).
+///
+/// Ist die Ansicht offen und der Rahmen eigentlich im Nacht- oder Schlafmodus
+/// (`!display.slideshow_active`), wird die Helligkeit temporär auf den
+/// Tageswert gehoben ([`crate::schedule::wake_brightness`], respektiert E-22
+/// `device_controlled`). Sonst gilt unverändert `display.brightness`.
+pub fn effective_brightness(
+    brightness: &BrightnessConfig,
+    display: DisplayState,
+    smart_home_open: bool,
+) -> u8 {
+    if smart_home_open && !display.slideshow_active {
+        crate::schedule::wake_brightness(brightness)
+    } else {
+        display.brightness
+    }
 }
 
 /// Muss die native Ansicht ihre Einstellungen neu bekommen?
@@ -163,16 +176,24 @@ pub fn register_app(app: &tauri::AppHandle) {
     let _ = APP.set(app.clone());
 }
 
-/// Öffnet die Ansicht (FA-46).
+/// Öffnet die Ansicht (FA-46, E-79).
 ///
 /// Liefert `true`, wenn die native Seite den Auftrag angenommen hat. Auf dem
-/// Desktop, ohne Adresse, nachts oder ohne JNI-Brücke `false` — die
-/// Oberfläche bleibt dann beim bisherigen Verhalten und schaltet die Pause um.
+/// Desktop, ohne Adresse oder ohne JNI-Brücke `false` — die Oberfläche bleibt
+/// dann beim bisherigen Verhalten und schaltet die Pause um. Im Nachtmodus
+/// wird die Displayhelligkeit für die Dauer der Ansicht auf den Tageswert
+/// gehoben (E-79) und beim Schließen wiederhergestellt.
 ///
 /// `label` ist die Aufschrift des Zurück-Knopfs in der Sprache der
 /// Oberfläche; die Texte liegen in `de.json` und `en.json`, nicht hier.
-pub fn open(view: &SmartHomeView, cfg: &SmartHomeConfig, slideshow_active: bool, label: &str) -> bool {
-    let Some(request) = plan_open(cfg, slideshow_active) else {
+pub fn open(
+    view: &SmartHomeView,
+    cfg: &SmartHomeConfig,
+    brightness: &BrightnessConfig,
+    display: DisplayState,
+    label: &str,
+) -> bool {
+    let Some(request) = plan_open(cfg) else {
         return false;
     };
     // Vor dem Aufruf setzen: die native Seite könnte das Schließen melden,
@@ -180,6 +201,10 @@ pub fn open(view: &SmartHomeView, cfg: &SmartHomeConfig, slideshow_active: bool,
     // dann für immer.
     let was_open = view.mark_open();
     if native::show(&request, label) {
+        let target = effective_brightness(brightness, display, true);
+        if target != display.brightness {
+            crate::brightness::apply(target);
+        }
         if !was_open {
             log::info!("Smart-Home-Ansicht geöffnet");
         }
@@ -223,6 +248,12 @@ pub fn closed_from_native() {
         if let Some(view) = app.try_state::<SmartHomeView>() {
             if view.mark_closed() {
                 log::info!("Smart-Home-Ansicht geschlossen, Diashow läuft weiter");
+                // Nach dem Schließen wieder den aktuellen Sollwert anlegen —
+                // im Nachtmodus also zurück auf 1 % bzw. Gerätesteuerung (E-79).
+                if let Some(state) = app.try_state::<crate::state::AppState>() {
+                    let display = state.display_state();
+                    crate::brightness::apply(display.brightness);
+                }
             }
         }
         let _ = app.emit(crate::state::events::SMART_HOME_CLOSED, ());
@@ -370,12 +401,12 @@ mod tests {
 
     #[test]
     fn ohne_adresse_bleibt_der_tipp_eine_pause_e_73() {
-        assert_eq!(plan_open(&SmartHomeConfig::default(), true), None);
+        assert_eq!(plan_open(&SmartHomeConfig::default()), None);
     }
 
     #[test]
     fn mit_adresse_oeffnet_der_tipp_die_ansicht_e_73() {
-        let req = plan_open(&eingerichtet(), true).expect("muss oeffnen");
+        let req = plan_open(&eingerichtet()).expect("muss oeffnen");
         assert_eq!(req.url, "http://homeassistant.local:8123/wandtablet/jetzt?kiosk");
         assert_eq!(req.timeout_seconds, TIMEOUT_DEFAULT_SECS);
         assert!(req.show_button);
@@ -383,10 +414,57 @@ mod tests {
     }
 
     #[test]
-    fn nachts_oeffnet_der_tipp_nichts_e_79() {
-        // Ausserhalb der Aktivzeit steht die Helligkeit auf 1 %; die Seite
-        // waere kaum zu lesen, und der Schirm soll dunkel bleiben (FA-54).
-        assert_eq!(plan_open(&eingerichtet(), false), None);
+    fn nachts_hebt_offene_ansicht_die_helligkeit_auf_tageswert_e_79() {
+        let b = BrightnessConfig {
+            level: 80,
+            device_controlled: false,
+            ..BrightnessConfig::default()
+        };
+        let nacht = DisplayState {
+            slideshow_active: false,
+            show_night_clock: true,
+            brightness: crate::schedule::NIGHT_BRIGHTNESS,
+        };
+        assert_eq!(effective_brightness(&b, nacht, true), 80);
+        assert_eq!(
+            effective_brightness(&b, nacht, false),
+            crate::schedule::NIGHT_BRIGHTNESS
+        );
+    }
+
+    #[test]
+    fn nachts_respektiert_aufhellen_die_geraetesteuerung_e_22_e_79() {
+        let b = BrightnessConfig {
+            level: 80,
+            device_controlled: true,
+            ..BrightnessConfig::default()
+        };
+        let nacht = DisplayState {
+            slideshow_active: false,
+            show_night_clock: true,
+            brightness: crate::schedule::DEVICE_CONTROLLED,
+        };
+        assert_eq!(
+            effective_brightness(&b, nacht, true),
+            crate::schedule::DEVICE_CONTROLLED
+        );
+    }
+
+    #[test]
+    fn tagsueber_bleibt_die_aktuelle_helligkeit_unveraendert_e_79() {
+        let b = BrightnessConfig {
+            level: 80,
+            dim_level: 30,
+            auto_dim: true,
+            device_controlled: false,
+            ..BrightnessConfig::default()
+        };
+        let abends = DisplayState {
+            slideshow_active: true,
+            show_night_clock: false,
+            brightness: 30,
+        };
+        assert_eq!(effective_brightness(&b, abends, true), 30);
     }
 
     #[test]
@@ -397,13 +475,13 @@ mod tests {
             url: "javascript:alert(1)".into(),
             ..SmartHomeConfig::default()
         };
-        assert_eq!(plan_open(&cfg, true), None);
+        assert_eq!(plan_open(&cfg), None);
 
         let cfg = SmartHomeConfig {
             timeout_seconds: 0,
             ..eingerichtet()
         };
-        assert_eq!(plan_open(&cfg, true).unwrap().timeout_seconds, TIMEOUT_MIN_SECS);
+        assert_eq!(plan_open(&cfg).unwrap().timeout_seconds, TIMEOUT_MIN_SECS);
     }
 
     #[test]
@@ -413,7 +491,7 @@ mod tests {
             back_button_corner: ButtonCorner::BottomLeft,
             ..eingerichtet()
         };
-        let req = plan_open(&cfg, true).unwrap();
+        let req = plan_open(&cfg).unwrap();
         assert!(!req.show_button);
         assert_eq!(req.corner, 2);
     }
@@ -460,7 +538,18 @@ mod tests {
         // abstuerzen noch die Ansicht als offen vermerken -- sonst stuende die
         // Diashow fuer immer.
         let view = SmartHomeView::default();
-        assert!(!open(&view, &eingerichtet(), true, "Diashow"));
+        let display = DisplayState {
+            slideshow_active: true,
+            show_night_clock: false,
+            brightness: 80,
+        };
+        assert!(!open(
+            &view,
+            &eingerichtet(),
+            &BrightnessConfig::default(),
+            display,
+            "Diashow"
+        ));
         assert!(!view.is_open());
         // Und das Weiterreichen von Einstellungen ist ein No-op.
         apply_config(&SmartHomeConfig::default(), &eingerichtet());
@@ -469,7 +558,18 @@ mod tests {
     #[test]
     fn ohne_adresse_wird_auch_nichts_vermerkt() {
         let view = SmartHomeView::default();
-        assert!(!open(&view, &SmartHomeConfig::default(), true, "Diashow"));
+        let display = DisplayState {
+            slideshow_active: true,
+            show_night_clock: false,
+            brightness: 80,
+        };
+        assert!(!open(
+            &view,
+            &SmartHomeConfig::default(),
+            &BrightnessConfig::default(),
+            display,
+            "Diashow"
+        ));
         assert!(!view.is_open());
     }
 }

@@ -248,7 +248,7 @@ export interface AppConfig {
   pairMode: boolean
   /** Langsames Zoomen/Schwenken (FA-10). */
   kenBurns: boolean
-  /** Einstellungen erst nach langem Druck (FA-43). */
+  /** Altlast, ohne Wirkung seit E-80 — nur zur Abwärtskompatibilität im Schema. */
   protectSettings: boolean
   /** Ausrichtung des Rahmens (E-26). */
   orientation: Orientation
