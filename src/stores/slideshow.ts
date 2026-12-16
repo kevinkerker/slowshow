@@ -30,6 +30,14 @@ export const useSlideshowStore = defineStore('slideshow', () => {
    * den Rahmen weiter als „läuft“ (E-47).
    */
   const suspended = ref(false)
+  /**
+   * Das aktuelle Foto ist per Pinch-to-Zoom vergrößert (E-84).
+   *
+   * Getrennt von `playing` und `suspended`: der Takt hält an, solange jemand
+   * ins Bild zoomt, ohne den Pausenstatus oder den Smart-Home-Zustand zu
+   * verändern.
+   */
+  const zoomSuspended = ref(false)
 
   let timer: ReturnType<typeof setTimeout> | null = null
   let unlisten: UnlistenFn[] = []
@@ -147,7 +155,7 @@ export const useSlideshowStore = defineStore('slideshow', () => {
     if (timer) clearTimeout(timer)
     timer = setTimeout(
       async () => {
-        if (!playing.value || suspended.value || !activeGetter()) {
+        if (!playing.value || suspended.value || zoomSuspended.value || !activeGetter()) {
           // Pausiert, hinter der Smart-Home-Ansicht oder außerhalb der
           // Aktivzeit: weiter takten, aber nicht weiterschalten — sonst müsste
           // beim Fortsetzen erst ein voller Zyklus abgewartet werden.
@@ -227,6 +235,13 @@ export const useSlideshowStore = defineStore('slideshow', () => {
     restartTimer()
   }
 
+  /** Hält den Takt an, solange ein Foto gezoomt ist (E-84). */
+  function setZoomSuspended(value: boolean) {
+    if (zoomSuspended.value === value) return
+    zoomSuspended.value = value
+    if (!value) restartTimer()
+  }
+
   async function togglePlaying() {
     playing.value = !playing.value
     await api.setPlaying(playing.value)
@@ -302,6 +317,7 @@ export const useSlideshowStore = defineStore('slideshow', () => {
     info,
     hasImages,
     suspended,
+    zoomSuspended,
     currentIds,
     liveFrame,
     start,
@@ -311,6 +327,7 @@ export const useSlideshowStore = defineStore('slideshow', () => {
     togglePlaying,
     openSmartHome,
     resumeFromSmartHome,
+    setZoomSuspended,
     excludeCurrent,
     prefetch,
     restartTimer,

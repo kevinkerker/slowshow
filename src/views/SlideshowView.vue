@@ -10,7 +10,7 @@
  * ist die einzige helle Fläche, und nachts bleibt der Schirm dunkel. Die
  * Klasse `ss-always-dark` an der Wurzel setzt dafür den dunklen Tokensatz.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import SlideStage from '@/components/SlideStage.vue'
@@ -20,7 +20,11 @@ import NightClock from '@/components/NightClock.vue'
 import SsButton from '@/components/SsButton.vue'
 import { useConfigStore } from '@/stores/config'
 import { useSlideshowStore } from '@/stores/slideshow'
-import { createGestureRecognizer } from '@/composables/useGestures'
+import {
+  createGestureRecognizer,
+  IDENTITY_TRANSFORM,
+  type StageTransform,
+} from '@/composables/useGestures'
 import { usePixelShift } from '@/composables/usePixelShift'
 import * as api from '@/lib/api'
 import { retryUntilResolved } from '@/lib/retry'
@@ -124,6 +128,10 @@ function whenReady(action: () => void) {
   }
 }
 
+const stageTransform = ref<StageTransform>({ ...IDENTITY_TRANSFORM })
+let brightnessBase = 80
+let brightnessCurrent = 80
+
 const gestures = createGestureRecognizer({
   onSwipeLeft: whenReady(() => void show.next()),
   onSwipeRight: whenReady(() => void show.prev()),
@@ -145,7 +153,54 @@ const gestures = createGestureRecognizer({
   // Der lange Druck bleibt immer erreichbar — er ist der Weg in die
   // Einstellungen und wird gerade im leeren Zustand gebraucht (FA-43).
   onLongPress: () => router.push('/settings'),
+
+  // Subtiler 1:1-Drag-Versatz beim horizontalen Ziehen (E-82).
+  onDragX: (offsetPx, isActive) => {
+    if (!show.hasImages || !active.value) return
+    if (stageTransform.value.scale > 1) return
+    stageTransform.value = { scale: 1, x: offsetPx, y: 0, active: isActive }
+  },
+
+  // Vertikales 1-Finger-Wischen: Displayhelligkeit in 5-%-Schritten (E-83).
+  // Wie E-48 übernimmt der Wisch die Regelung, falls `deviceControlled` an war.
+  canBrightness: () => show.hasImages && active.value,
+  onBrightnessStart: () => {
+    const b = cfg.value?.brightness
+    const base = b?.deviceControlled
+      ? (config.display?.brightness || b.level || 80)
+      : (b?.level ?? 80)
+    brightnessBase = Math.max(1, Math.min(100, base))
+    brightnessCurrent = brightnessBase
+  },
+  onBrightnessDelta: (deltaPercent) => {
+    const next = Math.max(1, Math.min(100, brightnessBase + deltaPercent))
+    if (next === brightnessCurrent) return
+    brightnessCurrent = next
+    flash(t('slideshow.brightnessLevel', { level: next }))
+    void config.patch((d) => {
+      d.brightness.deviceControlled = false
+      d.brightness.level = next
+    })
+  },
+  onBrightnessEnd: () => {
+    flash(t('slideshow.brightnessLevel', { level: brightnessCurrent }))
+  },
+
+  // Temporärer Pinch-to-Zoom 1×–4× mit Auto-Reset (E-84).
+  canZoom: () => show.hasImages && active.value,
+  onTransform: (tr) => {
+    stageTransform.value = tr
+    show.setZoomSuspended(tr.scale > 1.001)
+  },
 })
+
+// Bei Bildwechsel (z. B. über Home Assistant) Zoom sofort zurücksetzen (E-84).
+watch(
+  () => show.slide,
+  () => {
+    gestures.resetZoom()
+  },
+)
 
 /**
  * Das Zahnrad öffnet die Einstellungen — immer.
@@ -169,7 +224,22 @@ function openSettings() {
  */
 function onPointerDown(e: PointerEvent) {
   show.resumeFromSmartHome()
-  gestures.down(e.clientX, e.clientY)
+  ;(e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId)
+  gestures.down(e.clientX, e.clientY, e.pointerId)
+}
+
+function onPointerMove(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement
+  gestures.move(e.clientX, e.clientY, e.pointerId, el.clientWidth, el.clientHeight)
+}
+
+function onPointerUp(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement
+  gestures.up(e.clientX, e.clientY, el.clientWidth, e.pointerId)
+}
+
+function onPointerCancel(e: PointerEvent) {
+  gestures.cancel(e.pointerId)
 }
 
 function flash(message: string) {
@@ -209,6 +279,8 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  gestures.resetZoom()
+  show.setZoomSuspended(false)
   unlistenSync?.()
   show.dispose()
   if (toastTimer) clearTimeout(toastTimer)
@@ -219,9 +291,9 @@ onBeforeUnmount(() => {
   <div
     class="slideshow ss-always-dark"
     @pointerdown="onPointerDown"
-    @pointermove="gestures.move($event.clientX, $event.clientY)"
-    @pointerup="gestures.up($event.clientX, $event.clientY, ($event.currentTarget as HTMLElement).clientWidth)"
-    @pointercancel="gestures.cancel()"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
     @contextmenu.prevent
   >
     <SlideStage
@@ -232,6 +304,7 @@ onBeforeUnmount(() => {
       :transition-ms="cfg.transition.durationMs"
       :ken-burns="cfg.kenBurns"
       :live-frame="show.liveFrame"
+      :stage-transform="stageTransform"
     />
 
     <!-- Verlauf für die Lesbarkeit der Einblendungen. Nur dort, wo etwas
@@ -358,6 +431,9 @@ onBeforeUnmount(() => {
   background: var(--ss-bg);
   overflow: hidden;
   cursor: none;
+  /* Alle Touch-Gesten (Wischen, Pinch-to-Zoom, Helligkeit) gehören der App,
+     nicht dem WebView-Pan/Zoom (E-82, E-84). */
+  touch-action: none;
 }
 
 .scrim {

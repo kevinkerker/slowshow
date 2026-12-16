@@ -24,7 +24,8 @@
     "excludeImage": "Dieses Bild nicht mehr zeigen",
     "excluded": "Bild aus der Diashow entfernt",
     "openSettings": "Einstellungen öffnen",
-    "holdHint": "Zum Öffnen gedrückt halten"
+    "holdHint": "Zum Öffnen gedrückt halten",
+    "brightnessLevel": "Helligkeit {level} %"
   },
   "night": {
     "restUntil": "Ruhemodus bis {time}",

@@ -24,7 +24,8 @@
     "excludeImage": "Stop showing this photo",
     "excluded": "Photo removed from the slideshow",
     "openSettings": "Open settings",
-    "holdHint": "Press and hold to open"
+    "holdHint": "Press and hold to open",
+    "brightnessLevel": "Brightness {level}%"
   },
   "night": {
     "restUntil": "Resting until {time}",

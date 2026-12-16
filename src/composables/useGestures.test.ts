@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  BRIGHTNESS_STEP_PERCENT,
+  BRIGHTNESS_STEP_PX,
+  BRIGHTNESS_THRESHOLD_PX,
   createGestureRecognizer,
+  DRAG_MAX_OFFSET_PX,
   LONG_PRESS_MS,
   MOVE_TOLERANCE_PX,
   SWIPE_THRESHOLD_PX,
   tapZone,
+  ZOOM_MAX,
+  ZOOM_RESET_MS,
 } from './useGestures'
 
 /** Breite der Bedienfläche in den Tests — Querformat eines Tablets. */
@@ -220,5 +226,247 @@ describe('Robustheit', () => {
     expect(calls.onSwipeLeft).toHaveBeenCalledOnce()
     expect(calls.onTapCenter).toHaveBeenCalledOnce()
     expect(calls.onTapRight).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Flick, Drag-Versatz & Multi-Touch-Schutz (E-82)', () => {
+  it('erkennt einen schnellen Flick unterhalb von 60 px', () => {
+    let t = 1000
+    const calls = {
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      now: () => t,
+    }
+    const g = createGestureRecognizer(calls)
+    g.down(600, 400, 1)
+    t += 80 // 35 px / 80 ms = 0.4375 px/ms >= 0.35
+    g.up(565, 400, WIDTH, 1)
+    expect(calls.onSwipeLeft).toHaveBeenCalledOnce()
+  })
+
+  it('wertet langsames kurzes Ziehen nicht als Flick', () => {
+    let t = 1000
+    const calls = {
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      now: () => t,
+    }
+    const g = createGestureRecognizer(calls)
+    g.down(600, 400, 1)
+    t += 200 // 35 px / 200 ms = 0.175 px/ms < 0.35
+    g.up(565, 400, WIDTH, 1)
+    expect(calls.onSwipeLeft).not.toHaveBeenCalled()
+  })
+
+  it('klemmt den horizontalen Drag-Versatz auf ±80 px und setzt beim Loslassen zurück', () => {
+    const onDragX = vi.fn()
+    const g = createGestureRecognizer({
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      onDragX,
+    })
+    g.down(600, 400, 1)
+    g.move(570, 400, 1, WIDTH, 800)
+    expect(onDragX).toHaveBeenLastCalledWith(-30, true)
+    g.move(400, 400, 1, WIDTH, 800)
+    expect(onDragX).toHaveBeenLastCalledWith(-DRAG_MAX_OFFSET_PX, true)
+    g.up(400, 400, WIDTH, 1)
+    expect(onDragX).toHaveBeenLastCalledWith(0, false)
+  })
+
+  it('löst bei einem zweiten Finger kein Phantom-Wischen aus', () => {
+    const calls = {
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      canZoom: () => false,
+    }
+    const g = createGestureRecognizer(calls)
+    g.down(200, 400, 1)
+    g.down(900, 400, 2)
+    g.up(200, 400, WIDTH, 1)
+    g.up(900, 400, WIDTH, 2)
+    expect(calls.onSwipeLeft).not.toHaveBeenCalled()
+    expect(calls.onSwipeRight).not.toHaveBeenCalled()
+    expect(calls.onTapLeft).not.toHaveBeenCalled()
+    expect(calls.onTapRight).not.toHaveBeenCalled()
+  })
+})
+
+describe('Vertikaler Helligkeits-Wisch (E-83)', () => {
+  it('regelt ab 40 px in 5-%-Schritten nach oben heller und nach unten dunkler', () => {
+    const onBrightnessStart = vi.fn()
+    const onBrightnessDelta = vi.fn()
+    const onBrightnessEnd = vi.fn()
+    const onSwipeLeft = vi.fn()
+    const g = createGestureRecognizer({
+      onSwipeLeft,
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      onBrightnessStart,
+      onBrightnessDelta,
+      onBrightnessEnd,
+    })
+
+    g.down(600, 500, 1)
+    g.move(600, 500 - BRIGHTNESS_THRESHOLD_PX, 1, WIDTH, 800)
+    expect(onBrightnessStart).toHaveBeenCalledOnce()
+    expect(onBrightnessDelta).toHaveBeenLastCalledWith(BRIGHTNESS_STEP_PERCENT)
+
+    g.move(600, 500 - BRIGHTNESS_THRESHOLD_PX - BRIGHTNESS_STEP_PX, 1, WIDTH, 800)
+    expect(onBrightnessDelta).toHaveBeenLastCalledWith(BRIGHTNESS_STEP_PERCENT * 2)
+
+    g.move(600, 500 + BRIGHTNESS_THRESHOLD_PX, 1, WIDTH, 800)
+    expect(onBrightnessDelta).toHaveBeenLastCalledWith(-BRIGHTNESS_STEP_PERCENT)
+
+    g.up(600, 500 + BRIGHTNESS_THRESHOLD_PX, WIDTH, 1)
+    expect(onBrightnessEnd).toHaveBeenCalledOnce()
+    expect(onSwipeLeft).not.toHaveBeenCalled()
+  })
+
+  it('startet nicht, wenn canBrightness false liefert (z. B. Nachtmodus)', () => {
+    const onBrightnessStart = vi.fn()
+    const g = createGestureRecognizer({
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      onBrightnessStart,
+      canBrightness: () => false,
+    })
+    g.down(600, 500, 1)
+    g.move(600, 300, 1, WIDTH, 800)
+    g.up(600, 300, WIDTH, 1)
+    expect(onBrightnessStart).not.toHaveBeenCalled()
+  })
+})
+
+describe('Temporärer Pinch-to-Zoom (E-84)', () => {
+  const lastTransform = (fn: ReturnType<typeof vi.fn>) =>
+    fn.mock.calls[fn.mock.calls.length - 1]?.[0]
+
+  it('zoomt auf 2×, erlaubt Pan innerhalb der Grenzen und setzt nach 15 s zurück', () => {
+    const onTransform = vi.fn()
+    const onSwipeLeft = vi.fn()
+    const g = createGestureRecognizer({
+      onSwipeLeft,
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      onTransform,
+    })
+
+    // Zwei Finger 100 px auseinander → auf 200 px ziehen = 2× Zoom
+    g.down(550, 400, 1)
+    g.down(650, 400, 2)
+    g.move(500, 400, 1, WIDTH, 800)
+    g.move(700, 400, 2, WIDTH, 800)
+    const zoomed = lastTransform(onTransform)
+    expect(zoomed.scale).toBeCloseTo(2, 2)
+    expect(zoomed.active).toBe(true)
+
+    // Beide Finger loslassen
+    g.up(500, 400, WIDTH, 1)
+    g.up(700, 400, WIDTH, 2)
+    expect(lastTransform(onTransform).active).toBe(false)
+    expect(onSwipeLeft).not.toHaveBeenCalled()
+
+    // 1-Finger-Pan im gezoomten Bild (kein Blättern!)
+    g.down(600, 400, 3)
+    g.move(400, 350, 3, WIDTH, 800)
+    expect(lastTransform(onTransform).x).toBe(-200)
+    g.up(400, 350, WIDTH, 3)
+    expect(onSwipeLeft).not.toHaveBeenCalled()
+
+    // Auto-Reset nach 15 s Inaktivität
+    vi.advanceTimersByTime(ZOOM_RESET_MS)
+    expect(lastTransform(onTransform)).toEqual({
+      scale: 1,
+      x: 0,
+      y: 0,
+      active: false,
+    })
+  })
+
+  it('klemmt maximalen Zoom auf 4× und schnappt unter 1,05× auf 1× zurück', () => {
+    const onTransform = vi.fn()
+    const g = createGestureRecognizer({
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      onTransform,
+    })
+
+    g.down(600, 400, 1)
+    g.down(620, 400, 2)
+    g.move(400, 400, 1, WIDTH, 800)
+    g.move(820, 400, 2, WIDTH, 800)
+    expect(lastTransform(onTransform).scale).toBe(ZOOM_MAX)
+
+    // Wieder zuziehen auf ~1.02×
+    g.move(600, 400, 1, WIDTH, 800)
+    g.move(605, 400, 2, WIDTH, 800)
+    g.up(600, 400, WIDTH, 1)
+    g.up(605, 400, WIDTH, 2)
+    expect(lastTransform(onTransform)).toEqual({
+      scale: 1,
+      x: 0,
+      y: 0,
+      active: false,
+    })
+  })
+
+  it('setzt den Zoom über resetZoom() sofort zurück (Bildwechsel)', () => {
+    const onTransform = vi.fn()
+    const g = createGestureRecognizer({
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      onTransform,
+    })
+
+    g.down(550, 400, 1)
+    g.down(650, 400, 2)
+    g.move(500, 400, 1, WIDTH, 800)
+    g.move(700, 400, 2, WIDTH, 800)
+    g.up(500, 400, WIDTH, 1)
+    g.up(700, 400, WIDTH, 2)
+    expect(lastTransform(onTransform).scale).toBeCloseTo(2, 2)
+
+    g.resetZoom()
+    expect(lastTransform(onTransform)).toEqual({
+      scale: 1,
+      x: 0,
+      y: 0,
+      active: false,
+    })
   })
 })

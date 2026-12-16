@@ -8,8 +8,9 @@
  * Layout neu zu berechnen. Genau das ist der Unterschied zwischen einer
  * flüssigen und einer ruckelnden Überblendung auf einem alten Tablet (R-02).
  */
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { stageUrl } from '@/lib/api'
+import type { StageTransform } from '@/composables/useGestures'
 import type { FitMode, LiveFrame, Slide } from '@/lib/types'
 
 const props = defineProps<{
@@ -24,7 +25,25 @@ const props = defineProps<{
    * Einzelbild über.
    */
   liveFrame?: LiveFrame | null
+  /** Drag-Versatz beim horizontalen Wischen (E-82) oder Pinch-to-Zoom (E-84). */
+  stageTransform?: StageTransform
 }>()
+
+const zoomed = computed(() => (props.stageTransform?.scale ?? 1) > 1.001)
+
+const transformStyle = computed(() => {
+  const t = props.stageTransform
+  if (!t || (t.scale === 1 && t.x === 0 && t.y === 0)) {
+    return {
+      transform: 'translate3d(0px, 0px, 0px) scale(1)',
+      transition: t?.active ? 'none' : 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+    }
+  }
+  return {
+    transform: `translate3d(${t.x}px, ${t.y}px, 0px) scale(${t.scale})`,
+    transition: t.active ? 'none' : 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+  }
+})
 
 interface Layer {
   slide: Slide | null
@@ -67,27 +86,29 @@ function idsOf(slide: Slide | null): string[] {
 
 <template>
   <div class="stage">
-    <div
-      v-for="(layer, index) in layers"
-      :key="index"
-      class="layer"
-      :class="{ visible: index === front && layer.slide }"
-      :style="{
-        transitionDuration: props.transitionEnabled ? `${props.transitionMs}ms` : '0ms',
-      }"
-      aria-hidden="true"
-    >
-      <div v-if="layer.slide" class="frame" :class="{ pair: layer.slide.kind === 'pair' }">
-        <img
-          v-for="id in idsOf(layer.slide)"
-          :key="`${layer.generation}-${id}`"
-          class="photo"
-          :class="[props.fitMode, { 'ken-burns': props.kenBurns }]"
-          :src="stageUrl(id, props.liveFrame)"
-          alt=""
-          decoding="async"
-          draggable="false"
-        />
+    <div class="stage-transform" :style="transformStyle">
+      <div
+        v-for="(layer, index) in layers"
+        :key="index"
+        class="layer"
+        :class="{ visible: index === front && layer.slide }"
+        :style="{
+          transitionDuration: props.transitionEnabled ? `${props.transitionMs}ms` : '0ms',
+        }"
+        aria-hidden="true"
+      >
+        <div v-if="layer.slide" class="frame" :class="{ pair: layer.slide.kind === 'pair' }">
+          <img
+            v-for="id in idsOf(layer.slide)"
+            :key="`${layer.generation}-${id}`"
+            class="photo"
+            :class="[props.fitMode, { 'ken-burns': props.kenBurns && !zoomed }]"
+            :src="stageUrl(id, props.liveFrame)"
+            alt=""
+            decoding="async"
+            draggable="false"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -99,6 +120,13 @@ function idsOf(slide: Slide | null): string[] {
   inset: 0;
   background: var(--ss-bg);
   overflow: hidden;
+}
+
+.stage-transform {
+  position: absolute;
+  inset: 0;
+  transform-origin: center center;
+  will-change: transform;
 }
 
 .layer {
