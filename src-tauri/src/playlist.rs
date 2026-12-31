@@ -241,7 +241,9 @@ impl Playlist {
             // quer zwei Hochformatfotos nebeneinander (FA-08), hochkant zwei
             // Querformatfotos übereinander (E-26). Ein Bild im Format des
             // Rahmens füllt ihn allein und bleibt allein.
-            let pairable = |e: &crate::cache::index::CacheEntry| e.is_portrait() != frame_portrait;
+            let pairable = |e: &crate::cache::index::CacheEntry| {
+                !e.is_video() && e.is_portrait() != frame_portrait
+            };
             if let (Some(a), Some(b)) = (index.get(first), self.order.get(pos + 1)) {
                 if let Some(b_entry) = index.get(b) {
                     if pairable(a) && pairable(b_entry) {
@@ -334,6 +336,8 @@ mod tests {
             source_id: source.into(),
             rel_path: name.into(),
             file_name: name.into(),
+            media_kind: crate::cache::MediaKind::Image,
+            mime_type: None,
             etag: None,
             remote_size: None,
             remote_mtime: None,

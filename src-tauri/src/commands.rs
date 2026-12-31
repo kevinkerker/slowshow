@@ -1511,12 +1511,15 @@ async fn sync_one_source(
         let protected: HashSet<String> = app.state::<AppState>().protected_ids();
         let report = {
             let state = app.state::<AppState>();
+            let full_cfg = state.config_snapshot();
             let progress_app = app.clone();
             sync::sync_source(
                 &source,
                 &client,
                 &state.cache,
                 cfg,
+                full_cfg.include_videos,
+                full_cfg.max_video_bytes,
                 &protected,
                 now,
                 &move |p| {
@@ -1593,6 +1596,8 @@ mod tests {
             source_id: "s".into(),
             rel_path: "a.jpg".into(),
             file_name: "a.jpg".into(),
+            media_kind: crate::cache::MediaKind::Image,
+            mime_type: None,
             etag: None,
             remote_size: None,
             remote_mtime: None,

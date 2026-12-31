@@ -33,7 +33,16 @@ pub struct MailMeta {
     pub quarantined: bool,
 }
 
-/// Ein Eintrag im Cache — beschreibt genau eine aufbereitete Bilddatei.
+/// Art eines Cache-Eintrags (E-88).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MediaKind {
+    #[default]
+    Image,
+    Video,
+}
+
+/// Ein Eintrag im Cache — beschreibt genau eine aufbereitete Bild- oder Videodatei.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CacheEntry {
@@ -43,6 +52,12 @@ pub struct CacheEntry {
     /// Pfad relativ zur Quellenwurzel — identifiziert die Datei an der Quelle.
     pub rel_path: String,
     pub file_name: String,
+    /// Bild oder Video (E-88; bestehende Einträge ohne Feld sind Bilder).
+    #[serde(default)]
+    pub media_kind: MediaKind,
+    /// MIME-Typ bei Videos (`video/mp4`, `video/quicktime`, `video/webm`, E-88).
+    #[serde(default)]
+    pub mime_type: Option<String>,
     /// ETag der Quelle, primäres Delta-Kriterium (NF-14).
     #[serde(default)]
     pub etag: Option<String>,
@@ -94,6 +109,11 @@ impl CacheEntry {
     /// Urne — sie sind noch nicht Teil des Bestands, nur schon im Cache.
     pub fn is_quarantined(&self) -> bool {
         self.mail.as_ref().is_some_and(|m| m.quarantined)
+    }
+
+    /// Ist der Eintrag ein Video (E-88)?
+    pub fn is_video(&self) -> bool {
+        self.media_kind == MediaKind::Video
     }
 
     /// Ist das Bild im Hochformat? Grundlage des Paar-Modus (FA-08).
@@ -398,6 +418,8 @@ mod tests {
             source_id: source.into(),
             rel_path: path.into(),
             file_name: path.rsplit('/').next().unwrap_or(path).into(),
+            media_kind: MediaKind::Image,
+            mime_type: None,
             etag: None,
             remote_size: None,
             remote_mtime: None,

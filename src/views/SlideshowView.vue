@@ -85,6 +85,23 @@ const currentEntry = computed(() => {
   return id ? (show.info[id] ?? null) : null
 })
 
+/** Höchstdauer eines Videos in der Diashow (E-88): 60 s. */
+const VIDEO_MAX_SECONDS = 60
+const currentIsVideo = computed(() => currentEntry.value?.mediaKind === 'video')
+const videoMuted = ref(true)
+const videoPlaying = computed(
+  () => show.playing && !show.suspended && !show.zoomSuspended && active.value,
+)
+
+function onVideoEnded() {
+  if (videoPlaying.value) void show.next()
+}
+
+function onVideoError() {
+  console.warn('Video nicht abspielbar, schalte zum nächsten Bild weiter')
+  if (videoPlaying.value) void show.next()
+}
+
 const currentSourceName = computed(() => {
   const sourceId = currentEntry.value?.sourceId
   return config.sources.find((s) => s.id === sourceId)?.name ?? ''
@@ -230,11 +247,13 @@ const gestures = createGestureRecognizer({
   },
 })
 
-// Bei Bildwechsel (z. B. über Home Assistant) Zoom sofort zurücksetzen (E-84).
+// Bei Bildwechsel (z. B. über Home Assistant) Zoom sofort zurücksetzen (E-84)
+// und Videoton wieder auf stumm stellen (E-88).
 watch(
   () => show.slide,
   () => {
     gestures.resetZoom()
+    videoMuted.value = true
   },
 )
 
@@ -300,7 +319,7 @@ onMounted(async () => {
     async () => {
       show.dispose()
       await show.start(
-        () => cfg.value?.intervalSeconds ?? 30,
+        () => (currentIsVideo.value ? VIDEO_MAX_SECONDS : (cfg.value?.intervalSeconds ?? 30)),
         () => active.value,
       )
     },
@@ -343,6 +362,11 @@ onBeforeUnmount(() => {
       :ken-burns="cfg.kenBurns"
       :live-frame="show.liveFrame"
       :stage-transform="stageTransform"
+      :is-video="currentIsVideo"
+      :playing="videoPlaying"
+      :muted="videoMuted"
+      @video-ended="onVideoEnded"
+      @video-error="onVideoError"
     />
 
     <!-- Verlauf für die Lesbarkeit der Einblendungen. Nur dort, wo etwas
@@ -429,6 +453,28 @@ onBeforeUnmount(() => {
          laufen vor dem Klick. Ohne das schaltete ein Tipp auf die Schaltfläche
          zusätzlich ein Bild weiter, und langes Drücken öffnete die
          Einstellungen. -->
+    <Transition name="fade">
+      <button
+        v-if="currentIsVideo && active"
+        class="corner-button mute-hint"
+        :aria-label="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
+        :title="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
+        @pointerdown.stop
+        @pointerup.stop
+        @click.stop="videoMuted = !videoMuted"
+      >
+        <svg v-if="videoMuted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" />
+          <path d="M22 9 L16 15 M16 9 L22 15" />
+        </svg>
+        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" />
+          <path d="M15.5 8.5 A5 5 0 0 1 15.5 15.5" />
+          <path d="M19 5 A10 10 0 0 1 19 19" />
+        </svg>
+      </button>
+    </Transition>
+
     <Transition name="fade">
       <button
         v-if="!isEmpty && showSettingsButton"
@@ -607,6 +653,13 @@ onBeforeUnmount(() => {
 
 .settings-hint {
   right: 24px;
+}
+
+.mute-hint {
+  left: 24px;
+  background: var(--ss-overlay-scrim);
+  border-color: var(--ss-border-strong);
+  color: var(--ss-text-body);
 }
 
 .exclude-hint {

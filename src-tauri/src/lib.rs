@@ -367,28 +367,47 @@ fn serve_image(
     let Ok(mut cache) = state.cache.lock() else {
         return not_found();
     };
-    let bytes = if want_thumb {
+    if want_thumb {
         // Braucht `&mut`, weil die Größe des erzeugten Vorschaubilds in den
         // Index nachgetragen wird.
-        cache.read_or_make_thumb(id)
-    } else {
-        cache.read_image(id)
-    };
-    let Some(bytes) = bytes else {
+        let Some(bytes) = cache.read_or_make_thumb(id) else {
+            log::debug!("Nicht im Cache: {name}");
+            return not_found();
+        };
+        return tauri::http::Response::builder()
+            .status(200)
+            .header("Content-Type", "image/jpeg")
+            .header("Content-Length", bytes.len().to_string())
+            .header("Cache-Control", "public, max-age=86400")
+            .body(bytes)
+            .unwrap_or_else(|_| not_found());
+    }
+
+    let range_header = request
+        .headers()
+        .get("range")
+        .and_then(|v| v.to_str().ok());
+    let Some(payload) = cache.read_media(id, range_header) else {
         log::debug!("Nicht im Cache: {name}");
         return not_found();
     };
 
-    tauri::http::Response::builder()
-        .status(200)
-        .header("Content-Type", "image/jpeg")
-        .header("Content-Length", bytes.len().to_string())
-        // Der Inhalt einer Id ändert sich nur, wenn die Quelldatei sich ändert;
-        // dann bekommt sie beim Sync ohnehin neue Bytes. Aggressives Caching
-        // in der WebView spart beim Zurückblättern das erneute Dekodieren.
-        .header("Cache-Control", "public, max-age=86400")
-        .body(bytes)
-        .unwrap_or_else(|_| not_found())
+    let mut builder = tauri::http::Response::builder()
+        .header("Content-Type", payload.content_type)
+        .header("Accept-Ranges", "bytes")
+        .header("Content-Length", payload.bytes.len().to_string())
+        .header("Cache-Control", "public, max-age=86400");
+    if let Some((start, end)) = payload.range {
+        builder = builder
+            .status(206)
+            .header(
+                "Content-Range",
+                format!("bytes {start}-{end}/{}", payload.total_len),
+            );
+    } else {
+        builder = builder.status(200);
+    }
+    builder.body(payload.bytes).unwrap_or_else(|_| not_found())
 }
 
 /// Meldet Zustandsänderungen an den MQTT-Dienst.

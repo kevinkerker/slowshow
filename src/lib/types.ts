@@ -263,6 +263,10 @@ export interface AppConfig {
   pairMode: boolean
   /** Langsames Zoomen/Schwenken (FA-10). */
   kenBurns: boolean
+  /** Videoclips (MP4, MOV, WebM) in der Diashow einbeziehen (FA-11, E-88). */
+  includeVideos: boolean
+  /** Maximale Videogröße in Bytes (E-88, Standard 50 MB). */
+  maxVideoBytes: number
   /** Altlast, ohne Wirkung seit E-80 — nur zur Abwärtskompatibilität im Schema. */
   protectSettings: boolean
   /** Ausrichtung des Rahmens (E-26). */
@@ -281,11 +285,16 @@ export type Slide =
   | { kind: 'pair'; left: string; right: string }
 
 /** Metadaten eines zwischengespeicherten Bildes. */
+/** Art eines Cache-Eintrags (E-88). */
+export type MediaKind = 'image' | 'video'
+
 export interface CacheEntry {
   id: string
   sourceId: string
   relPath: string
   fileName: string
+  mediaKind?: MediaKind
+  mimeType?: string | null
   etag: string | null
   remoteSize: number | null
   remoteMtime: number | null

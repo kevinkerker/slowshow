@@ -18,6 +18,7 @@ import { formatInterval, formatRelativeTime } from '@/lib/format'
 import type { ClockStyle, FitMode, Orientation, OverlayVisibility, PlayOrder } from '@/lib/types'
 
 const OVERLAY_MODES: OverlayVisibility[] = ['off', 'onTap', 'on']
+const VIDEO_SIZE_OPTIONS = [25, 50, 100, 250, 500].map((mb) => mb * 1024 * 1024)
 
 const { t } = useI18n()
 const store = useConfigStore()
@@ -443,6 +444,26 @@ function orderLabel(order: PlayOrder): string {
           :label="t('show.pairMode')"
           @update:model-value="(v) => store.patch((d) => (d.pairMode = v))"
         />
+      </SettingRow>
+
+      <SettingRow :label="t('show.includeVideos')" :hint="t('show.includeVideosHint')">
+        <ToggleSwitch
+          :model-value="cfg.includeVideos"
+          :label="t('show.includeVideos')"
+          @update:model-value="(v) => store.patch((d) => (d.includeVideos = v))"
+        />
+      </SettingRow>
+
+      <SettingRow v-if="cfg.includeVideos" :label="t('show.maxVideoBytes')" :hint="t('show.maxVideoBytesHint')">
+        <select
+          :value="cfg.maxVideoBytes"
+          class="narrow"
+          @change="store.patch((d) => (d.maxVideoBytes = Number(($event.target as HTMLSelectElement).value)))"
+        >
+          <option v-for="bytes in VIDEO_SIZE_OPTIONS" :key="bytes" :value="bytes">
+            {{ Math.round(bytes / (1024 * 1024)) }} MB
+          </option>
+        </select>
       </SettingRow>
     </section>
 

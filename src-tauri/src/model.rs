@@ -566,6 +566,12 @@ pub struct AppConfig {
     /// Langsames Zoomen/Schwenken (FA-10).
     #[serde(default)]
     pub ken_burns: bool,
+    /// Kurze Videoclips (MP4, MOV, WebM) in der Diashow abspielen (FA-11, E-88).
+    #[serde(default)]
+    pub include_videos: bool,
+    /// Maximale Dateigröße eines gecachten Videos in Bytes (E-88, Standard 50 MB).
+    #[serde(default = "default_max_video_bytes")]
+    pub max_video_bytes: u64,
     /// Einstellungen erst nach langem Druck erreichbar (FA-43).
     #[serde(default = "default_true")]
     pub protect_settings: bool,
@@ -597,6 +603,15 @@ fn default_language() -> String {
     "auto".into()
 }
 
+/// Standard-Größenlimit je Video (E-88): 50 MB.
+pub const DEFAULT_MAX_VIDEO_BYTES: u64 = 50 * 1024 * 1024;
+const MIN_VIDEO_BYTES: u64 = 5 * 1024 * 1024;
+const MAX_VIDEO_BYTES: u64 = 1024 * 1024 * 1024;
+
+fn default_max_video_bytes() -> u64 {
+    DEFAULT_MAX_VIDEO_BYTES
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
@@ -614,6 +629,8 @@ impl Default for AppConfig {
             smart_home: SmartHomeConfig::default(),
             pair_mode: false,
             ken_burns: false,
+            include_videos: false,
+            max_video_bytes: default_max_video_bytes(),
             protect_settings: true,
             orientation: Orientation::default(),
             playback: PlaybackConfig::default(),
@@ -640,6 +657,8 @@ impl AppConfig {
         self.cache.target_height = self.cache.target_height.clamp(480, 4096);
         // Unter 128 MB wäre der Ringpuffer nicht sinnvoll befüllbar.
         self.cache.max_bytes = self.cache.max_bytes.max(128 * 1024 * 1024);
+        // Videolimit zwischen 5 MB und 1 GB (E-88).
+        self.max_video_bytes = self.max_video_bytes.clamp(MIN_VIDEO_BYTES, MAX_VIDEO_BYTES);
         self.brightness.level = self.brightness.level.clamp(1, 100);
         self.brightness.dim_level = self.brightness.dim_level.clamp(1, 100);
         if self.mqtt.port == 0 {

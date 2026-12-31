@@ -391,6 +391,8 @@ mod tests {
             source_id: source.into(),
             rel_path: id.into(),
             file_name: format!("{id}.jpg"),
+            media_kind: crate::cache::MediaKind::Image,
+            mime_type: None,
             etag: None,
             remote_size: None,
             remote_mtime: None,

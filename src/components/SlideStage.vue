@@ -27,7 +27,31 @@ const props = defineProps<{
   liveFrame?: LiveFrame | null
   /** Drag-Versatz beim horizontalen Wischen (E-82) oder Pinch-to-Zoom (E-84). */
   stageTransform?: StageTransform
+  /** Ist der aktuelle Slide ein Video (FA-11, E-88)? */
+  isVideo?: boolean
+  /** Läuft die Wiedergabe gerade (pausiert auch das Video, E-88)? */
+  playing?: boolean
+  /** Videoton stummgeschaltet (Standard true, E-88). */
+  muted?: boolean
 }>()
+
+const emit = defineEmits<{
+  videoEnded: []
+  videoError: []
+}>()
+
+const videoRefs = ref<HTMLVideoElement[]>([])
+
+watch(
+  [() => props.playing, videoRefs],
+  () => {
+    for (const el of videoRefs.value) {
+      if (props.playing === false) el.pause()
+      else void el.play().catch(() => {})
+    }
+  },
+  { flush: 'post' },
+)
 
 const zoomed = computed(() => (props.stageTransform?.scale ?? 1) > 1.001)
 
@@ -98,16 +122,30 @@ function idsOf(slide: Slide | null): string[] {
         aria-hidden="true"
       >
         <div v-if="layer.slide" class="frame" :class="{ pair: layer.slide.kind === 'pair' }">
-          <img
-            v-for="id in idsOf(layer.slide)"
-            :key="`${layer.generation}-${id}`"
-            class="photo"
-            :class="[props.fitMode, { 'ken-burns': props.kenBurns && !zoomed }]"
-            :src="stageUrl(id, props.liveFrame)"
-            alt=""
-            decoding="async"
-            draggable="false"
-          />
+          <template v-for="id in idsOf(layer.slide)" :key="`${layer.generation}-${id}`">
+            <video
+              v-if="index === front && layer.slide.kind === 'single' && props.isVideo"
+              ref="videoRefs"
+              class="photo"
+              :class="props.fitMode"
+              :src="stageUrl(id, props.liveFrame)"
+              :muted="props.muted ?? true"
+              autoplay
+              playsinline
+              preload="auto"
+              @ended="emit('videoEnded')"
+              @error="emit('videoError')"
+            />
+            <img
+              v-else
+              class="photo"
+              :class="[props.fitMode, { 'ken-burns': props.kenBurns && !zoomed }]"
+              :src="stageUrl(id, props.liveFrame)"
+              alt=""
+              decoding="async"
+              draggable="false"
+            />
+          </template>
         </div>
       </div>
     </div>

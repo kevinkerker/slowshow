@@ -794,7 +794,9 @@ impl AppState {
 
             let first = sched.draw(cache.index(), &candidates, &config.playback, now, &mut rng)?;
 
-            let pairable = |e: &crate::cache::index::CacheEntry| e.is_portrait() != portrait;
+            let pairable = |e: &crate::cache::index::CacheEntry| {
+                !e.is_video() && e.is_portrait() != portrait
+            };
             let first_pairable = cache.index().get(&first).is_some_and(pairable);
 
             if config.pair_mode && first_pairable {

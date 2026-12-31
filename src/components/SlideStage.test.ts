@@ -51,4 +51,26 @@ describe('SlideStage — Livebild (E-67)', () => {
     expect(srcs).toContain(imageUrl('ea9c'))
     expect(srcs).not.toContain(`${imageUrl('ea9c')}?f=3`)
   })
+
+  it('rendert Videos im <video>-Element stumm und meldet Ende (E-88)', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'vid1' } as Slide,
+        fitMode: 'contain',
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: true,
+        isVideo: true,
+        playing: true,
+        muted: true,
+      },
+    })
+    await w.vm.$nextTick()
+    const video = w.get('.layer.visible video')
+    expect(video.attributes('src')).toBe(imageUrl('vid1'))
+    expect((video.element as HTMLVideoElement).muted).toBe(true)
+
+    await video.trigger('ended')
+    expect(w.emitted('videoEnded')).toHaveLength(1)
+  })
 })

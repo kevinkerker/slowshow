@@ -25,7 +25,9 @@
     "excluded": "Photo removed from the slideshow",
     "openSettings": "Open settings",
     "holdHint": "Press and hold to open",
-    "brightnessLevel": "Brightness {level}%"
+    "brightnessLevel": "Brightness {level}%",
+    "muteVideo": "Mute video",
+    "unmuteVideo": "Unmute video"
   },
   "night": {
     "restUntil": "Resting until {time}",
@@ -264,6 +266,10 @@
     "pairMode": "Show portraits in pairs",
     "pairModeHint": "Two portrait photos side by side on the landscape display.",
     "pairModeHintPortrait": "Portrait reverses it: two landscape photos stacked.",
+    "includeVideos": "Include videos",
+    "includeVideosHint": "Plays MP4, MOV and WebM muted up to 60 s (unmute via tap). Sync sources after enabling.",
+    "maxVideoBytes": "Maximum video size",
+    "maxVideoBytesHint": "Larger video files are skipped during sync.",
     "overlays": "Overlays",
     "showClock": "Clock",
     "clockStyle": "Clock face",

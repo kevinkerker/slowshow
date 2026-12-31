@@ -256,7 +256,12 @@ watch(filter, () => {
         :title="entry.fileName"
         @click="toggle(entry)"
       >
-        <img :src="thumbUrl(entry.id)" :alt="entry.fileName" loading="lazy" decoding="async" />
+        <div v-if="entry.mediaKind === 'video'" class="video-thumb ss-always-dark" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+            <polygon points="8,5 19,12 8,19" />
+          </svg>
+        </div>
+        <img v-else :src="thumbUrl(entry.id)" :alt="entry.fileName" loading="lazy" decoding="async" />
         <!-- Beschriftung und Abzeichen liegen auf dem Foto und bleiben deshalb
              auch im hellen Erscheinungsbild dunkel (E-64). -->
         <span class="label ss-always-dark">
@@ -358,7 +363,18 @@ watch(filter, () => {
   transition: opacity var(--ss-transition);
 }
 
-.cell.excluded img {
+.video-thumb {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ss-surface);
+  color: var(--ss-accent);
+}
+
+.cell.excluded img,
+.cell.excluded .video-thumb {
   opacity: 0.28;
 }
 

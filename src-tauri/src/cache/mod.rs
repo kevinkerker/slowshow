@@ -10,7 +10,51 @@
 
 pub mod index;
 
-pub use index::{CacheEntry, CacheIndex, DeltaState};
+pub use index::{CacheEntry, CacheIndex, DeltaState, MediaKind};
+
+/// Ergebnis einer Medienauslieferung an das Asset-Protokoll (E-88).
+#[derive(Debug)]
+pub struct MediaPayload {
+    pub bytes: Vec<u8>,
+    pub content_type: String,
+    pub total_len: u64,
+    /// Bei HTTP-`Range`-Anfragen `(start, end)` inklusiv für `206 Partial Content`.
+    pub range: Option<(u64, u64)>,
+}
+
+/// Zerlegt einen HTTP-`Range`-Header (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`)
+/// in ein inklusives Byte-Intervall `(start, end)` innerhalb `0..total` (E-88).
+pub fn parse_byte_range(header: &str, total: u64) -> Option<(u64, u64)> {
+    if total == 0 {
+        return None;
+    }
+    let spec = header.trim().strip_prefix("bytes=")?;
+    if spec.contains(',') {
+        return None;
+    }
+    let (start_s, end_s) = spec.split_once('-')?;
+    if start_s.is_empty() {
+        let suffix: u64 = end_s.parse().ok()?;
+        if suffix == 0 {
+            return None;
+        }
+        let start = total.saturating_sub(suffix);
+        return Some((start, total - 1));
+    }
+    let start: u64 = start_s.parse().ok()?;
+    if start >= total {
+        return None;
+    }
+    let end = if end_s.is_empty() {
+        total - 1
+    } else {
+        end_s.parse::<u64>().ok()?.min(total - 1)
+    };
+    if end < start {
+        return None;
+    }
+    Some((start, end))
+}
 
 use crate::decode::Prepared;
 use std::collections::HashSet;
@@ -104,7 +148,7 @@ impl Cache {
         let missing: Vec<String> = self
             .index
             .values()
-            .filter(|e| !self.image_path(&e.id).exists())
+            .filter(|e| !self.media_path(&e.id, e.media_kind).exists())
             .map(|e| e.id.clone())
             .collect();
         if missing.is_empty() {
@@ -291,7 +335,10 @@ impl Cache {
     /// Cache-Bild fehlt; das Frontend zeigt dann einen Platzhalter statt eines
     /// kaputten Bildes.
     pub fn read_or_make_thumb(&mut self, id: &str) -> Option<Vec<u8>> {
-        self.index.get(id)?;
+        let entry = self.index.get(id)?;
+        if entry.is_video() {
+            return None;
+        }
 
         if let Ok(bytes) = std::fs::read(self.thumb_path(id)) {
             return Some(bytes);
@@ -318,6 +365,62 @@ impl Cache {
         Some(thumb)
     }
 
+    /// Dateipfad einer gecachten Bild- oder Videodatei (E-88).
+    pub fn media_path(&self, id: &str, kind: MediaKind) -> PathBuf {
+        match kind {
+            MediaKind::Image => self.image_path(id),
+            MediaKind::Video => self.root.join("images").join(format!("{id}.video")),
+        }
+    }
+
+    /// Liest eine Cache-Datei (Bild oder Video), bei Videos mit HTTP-`Range`-Unterstützung (E-88).
+    ///
+    /// Begrenzt offene Range-Anfragen (`bytes=0-`) bei Videos auf höchstens 2 MB
+    /// je Stück, damit ein 50-MB-Clip nicht komplett in den RAM gelesen wird (R-03).
+    pub fn read_media(&self, id: &str, range_header: Option<&str>) -> Option<MediaPayload> {
+        use std::io::{Read, Seek, SeekFrom};
+
+        let entry = self.index.get(id)?;
+        let path = self.media_path(id, entry.media_kind);
+        let content_type = match entry.media_kind {
+            MediaKind::Image => "image/jpeg".to_string(),
+            MediaKind::Video => entry
+                .mime_type
+                .clone()
+                .unwrap_or_else(|| "video/mp4".to_string()),
+        };
+
+        let mut file = std::fs::File::open(path).ok()?;
+        let total_len = file.metadata().ok()?.len();
+
+        if let Some(raw_range) = range_header {
+            let (start, mut end) = parse_byte_range(raw_range, total_len)?;
+            const MAX_CHUNK: u64 = 2 * 1024 * 1024;
+            if entry.is_video() && end - start + 1 > MAX_CHUNK {
+                end = start + MAX_CHUNK - 1;
+            }
+            let len = (end - start + 1) as usize;
+            file.seek(SeekFrom::Start(start)).ok()?;
+            let mut buf = vec![0u8; len];
+            file.read_exact(&mut buf).ok()?;
+            return Some(MediaPayload {
+                bytes: buf,
+                content_type,
+                total_len,
+                range: Some((start, end)),
+            });
+        }
+
+        let mut buf = Vec::with_capacity(total_len as usize);
+        file.read_to_end(&mut buf).ok()?;
+        Some(MediaPayload {
+            bytes: buf,
+            content_type,
+            total_len,
+            range: None,
+        })
+    }
+
     /// Liest eine Cache-Datei. Wird vom Asset-Protokoll bedient.
     ///
     /// Die Id wird gegen den Index geprüft — damit kann eine manipulierte URL
@@ -325,6 +428,55 @@ impl Cache {
     pub fn read_image(&self, id: &str) -> Option<Vec<u8>> {
         self.index.get(id)?;
         std::fs::read(self.image_path(id)).ok()
+    }
+
+    /// Legt ein unverändertes Video ab und aktualisiert den Index (FA-11, E-88).
+    #[allow(clippy::too_many_arguments)]
+    pub fn store_video(
+        &mut self,
+        source_id: &str,
+        rel_path: &str,
+        file_name: &str,
+        bytes: &[u8],
+        mime_type: &str,
+        etag: Option<String>,
+        remote_size: Option<u64>,
+        remote_mtime: Option<i64>,
+        now: i64,
+    ) -> Result<CacheEntry, CacheError> {
+        let id = self.index.allocate_id(source_id, rel_path);
+        let path = self.media_path(&id, MediaKind::Video);
+        write_atomic(&path, bytes)?;
+
+        let last_shown = self.index.get(&id).and_then(|e| e.last_shown);
+        let excluded = self.index.get(&id).map(|e| e.excluded).unwrap_or(false);
+        let show_count = self.index.get(&id).map(|e| e.show_count).unwrap_or(0);
+        let mail = self.index.get(&id).and_then(|e| e.mail.clone());
+
+        let entry = CacheEntry {
+            id,
+            source_id: source_id.to_string(),
+            rel_path: rel_path.to_string(),
+            file_name: file_name.to_string(),
+            media_kind: MediaKind::Video,
+            mime_type: Some(mime_type.to_string()),
+            etag,
+            remote_size,
+            remote_mtime,
+            taken_at: remote_mtime,
+            width: 0,
+            height: 0,
+            bytes: bytes.len() as u64,
+            added_at: now,
+            last_shown,
+            show_count,
+            excluded,
+            mail,
+            thumb_bytes: None,
+        };
+        self.index.insert(entry.clone());
+        self.dirty = true;
+        Ok(entry)
     }
 
     /// Legt ein aufbereitetes Bild ab und aktualisiert den Index.
@@ -361,6 +513,8 @@ impl Cache {
             source_id: source_id.to_string(),
             rel_path: rel_path.to_string(),
             file_name: file_name.to_string(),
+            media_kind: MediaKind::Image,
+            mime_type: None,
             etag,
             remote_size,
             remote_mtime,
@@ -381,12 +535,12 @@ impl Cache {
         Ok(entry)
     }
 
-    /// Löscht Bild und Indexeintrag.
+    /// Löscht Bild/Video und Indexeintrag.
     pub fn remove(&mut self, id: &str) {
-        if self.index.remove(id).is_some() {
-            let _ = std::fs::remove_file(self.image_path(id));
+        if let Some(entry) = self.index.remove(id) {
+            let _ = std::fs::remove_file(self.media_path(id, entry.media_kind));
             // Ohne das blieben Vorschaubilder als Waisen liegen — unsichtbar,
-            // weil `drop_entries_without_file` nur die Bilddateien prüft.
+            // weil `drop_entries_without_file` nur die Mediendateien prüft.
             let _ = std::fs::remove_file(self.thumb_path(id));
             self.dirty = true;
         }
@@ -996,6 +1150,51 @@ mod sender_tests {
         assert_eq!(cache.quarantine_sender("post", "niemand@example.org"), 0);
         assert!(cache.index().values().all(|e| !e.is_quarantined()));
     }
+
+    #[test]
+    fn parse_byte_range_verarbeitet_gaengige_http_ranges_e_88() {
+        assert_eq!(parse_byte_range("bytes=0-", 100), Some((0, 99)));
+        assert_eq!(parse_byte_range("bytes=0-9", 100), Some((0, 9)));
+        assert_eq!(parse_byte_range("bytes=50-999", 100), Some((50, 99)));
+        assert_eq!(parse_byte_range("bytes=-10", 100), Some((90, 99)));
+        assert_eq!(parse_byte_range("bytes=100-", 100), None);
+        assert_eq!(parse_byte_range("bytes=20-10", 100), None);
+        assert_eq!(parse_byte_range("bytes=0-1,2-3", 100), None);
+        assert_eq!(parse_byte_range("bytes=0-", 0), None);
+    }
+
+    #[test]
+    fn video_wird_gespeichert_per_range_gelesen_und_aufgeraeumt_e_88() {
+        let dir = TempDir::new("video_range");
+        let mut cache = Cache::open(&dir.0).unwrap();
+        let payload: Vec<u8> = (0u8..=99).collect();
+        let entry = cache
+            .store_video(
+                "s1",
+                "Urlaub/clip.mp4",
+                "clip.mp4",
+                &payload,
+                "video/mp4",
+                Some("etag1".into()),
+                Some(100),
+                Some(1_700_000_000),
+                1_700_000_100,
+            )
+            .unwrap();
+        assert!(entry.is_video());
+        assert_eq!(entry.mime_type.as_deref(), Some("video/mp4"));
+
+        let partial = cache.read_media(&entry.id, Some("bytes=10-19")).unwrap();
+        assert_eq!(partial.content_type, "video/mp4");
+        assert_eq!(partial.total_len, 100);
+        assert_eq!(partial.range, Some((10, 19)));
+        assert_eq!(partial.bytes, (10u8..=19).collect::<Vec<_>>());
+
+        assert!(cache.read_or_make_thumb(&entry.id).is_none());
+
+        cache.remove(&entry.id);
+        assert!(!cache.media_path(&entry.id, MediaKind::Video).exists());
+    }
 }
 
 /// Dateinamen eines Verzeichnisses ohne Endung — die Cache-Ids (Wartung F10).
@@ -1011,7 +1210,7 @@ fn ids_in(dir: &Path) -> Vec<String> {
         .filter_map(|e| e.ok())
         .filter_map(|e| {
             let pfad = e.path();
-            if pfad.extension().and_then(|x| x.to_str()) != Some("jpg") {
+            if !matches!(pfad.extension().and_then(|x| x.to_str()), Some("jpg" | "video")) {
                 return None;
             }
             pfad.file_stem()

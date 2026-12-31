@@ -216,6 +216,8 @@ pub async fn sync_source(
     client: &RemoteClient,
     cache: &Mutex<Cache>,
     cfg: &CacheConfig,
+    include_videos: bool,
+    max_video_bytes: u64,
     protected: &HashSet<String>,
     now: i64,
     on_progress: &(dyn Fn(SyncProgress) + Send + Sync),
@@ -253,10 +255,35 @@ pub async fn sync_source(
         );
     }
 
+    // Videos filtern nach `include_videos` und `max_video_bytes` (FA-11, E-88).
+    let mut eligible_files = Vec::with_capacity(listing.files.len());
+    for f in listing.files {
+        if decode::classify(&f.file_name) == decode::FileClass::Video {
+            if !include_videos {
+                report.skipped += 1;
+                continue;
+            }
+            if let Some(size) = f.size {
+                if size > max_video_bytes {
+                    log::info!(
+                        "'{}': Video übersprungen (zu groß: {} > {} Bytes): {}",
+                        source.name,
+                        size,
+                        max_video_bytes,
+                        f.rel_path
+                    );
+                    report.skipped += 1;
+                    continue;
+                }
+            }
+        }
+        eligible_files.push(f);
+    }
+
     // Planung unter kurzer Sperre.
     let plan = {
         let guard = cache.lock().expect("Cache-Mutex vergiftet");
-        plan(&guard, &source.id, &listing.files)
+        plan(&guard, &source.id, &eligible_files)
     };
     report.unchanged = plan.unchanged;
 
@@ -327,45 +354,7 @@ pub async fn sync_source(
             continue;
         }
 
-        // NF-13: Dekodierung und Skalierung im Rust-Prozess, nicht in der WebView.
-        // Auf einem Arbeitsthread, damit die Rechenarbeit nicht den Async-Lauf
-        // belegt, auf dem auch die zweite Quelle und die Anzeige haengen (E-43).
-        let prepared = match decode::prepare_off_thread(
-            bytes,
-            cfg.target_width,
-            cfg.target_height,
-            cfg.jpeg_quality,
-            source.min_width,
-            source.min_height,
-        )
-        .await
-        {
-            Ok(p) => p,
-            Err(DecodeError::Unsupported(what)) => {
-                log::info!("'{}': {} übersprungen ({what})", source.name, file.rel_path);
-                report.skipped += 1;
-                continue;
-            }
-            Err(DecodeError::TooSmall { width, height }) => {
-                log::debug!(
-                    "'{}': {} unter Mindestauflösung ({width}x{height})",
-                    source.name,
-                    file.rel_path
-                );
-                report.skipped += 1;
-                continue;
-            }
-            Err(e) => {
-                log::warn!(
-                    "'{}': {} nicht dekodierbar: {e}",
-                    source.name,
-                    file.rel_path
-                );
-                report.fail("Dekodieren", &e);
-                continue;
-            }
-        };
-
+        let is_video = decode::classify(&file.file_name) == decode::FileClass::Video;
         let was_new = {
             let guard = cache.lock().expect("Cache-Mutex vergiftet");
             guard
@@ -374,7 +363,71 @@ pub async fn sync_source(
                 .is_none()
         };
 
-        let stored = {
+        let stored = if is_video {
+            if bytes.len() as u64 > max_video_bytes {
+                log::info!(
+                    "'{}': Video übersprungen (zu groß: {} > {} Bytes): {}",
+                    source.name,
+                    bytes.len(),
+                    max_video_bytes,
+                    file.rel_path
+                );
+                report.skipped += 1;
+                continue;
+            }
+            let mime = decode::video_mime_type(&file.file_name).unwrap_or("video/mp4");
+            let mut guard = cache.lock().expect("Cache-Mutex vergiftet");
+            guard.store_video(
+                &source.id,
+                &file.rel_path,
+                &file.file_name,
+                &bytes,
+                mime,
+                file.etag.clone(),
+                file.size,
+                file.mtime,
+                now,
+            )
+        } else {
+            // NF-13: Dekodierung und Skalierung im Rust-Prozess, nicht in der WebView.
+            // Auf einem Arbeitsthread, damit die Rechenarbeit nicht den Async-Lauf
+            // belegt, auf dem auch die zweite Quelle und die Anzeige haengen (E-43).
+            let prepared = match decode::prepare_off_thread(
+                bytes,
+                cfg.target_width,
+                cfg.target_height,
+                cfg.jpeg_quality,
+                source.min_width,
+                source.min_height,
+            )
+            .await
+            {
+                Ok(p) => p,
+                Err(DecodeError::Unsupported(what)) => {
+                    log::info!("'{}': {} übersprungen ({what})", source.name, file.rel_path);
+                    report.skipped += 1;
+                    continue;
+                }
+                Err(DecodeError::TooSmall { width, height }) => {
+                    log::debug!(
+                        "'{}': {} unter Mindestauflösung ({width}x{height})",
+                        source.name,
+                        file.rel_path
+                    );
+                    report.skipped += 1;
+                    continue;
+                }
+                Err(e) => {
+                    log::warn!(
+                        "'{}': {} nicht dekodierbar: {e}",
+                        source.name,
+                        file.rel_path
+                    );
+                    report.fail("Dekodieren", &e);
+                    continue;
+                }
+            };
+
             let mut guard = cache.lock().expect("Cache-Mutex vergiftet");
             guard.store(
                 &source.id,

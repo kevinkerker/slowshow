@@ -247,7 +247,7 @@ mod imp {
                             continue;
                         }
                         match classify(&name) {
-                            FileClass::Image => {
+                            FileClass::Image | FileClass::Video => {
                                 if result.files.len() >= MAX_FILES {
                                     result.truncated = true;
                                     break;

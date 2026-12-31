@@ -59,18 +59,21 @@ const IMAGE_EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "ico", "gif",
 ];
 
+/// Dateiendungen für unterstützte Videoclips (FA-11, E-88).
+const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mov", "webm"];
+
 /// Endungen, die stillschweigend übersprungen werden.
-/// Videos sind per E-07 kein Projektbestandteil, HEIC per E-04.
-const SKIP_EXTENSIONS: &[&str] = &[
-    "heic", "heif", "avif", "mp4", "mov", "avi", "mkv", "webm", "m4v", "3gp",
-];
+/// HEIC/AVIF per E-04; übrige Video-Container nicht von HTML5 `<video>` abgedeckt.
+const SKIP_EXTENSIONS: &[&str] = &["heic", "heif", "avif", "avi", "mkv", "m4v", "3gp"];
 
 /// Klassifikation einer Datei allein anhand ihres Namens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileClass {
     /// Unterstütztes Bildformat (FA-04).
     Image,
-    /// Bewusst ausgeschlossen — wird übersprungen und geloggt (FA-09, E-07).
+    /// Unterstütztes Videoformat (FA-11, E-88: MP4, MOV, WebM).
+    Video,
+    /// Bewusst ausgeschlossen — wird übersprungen und geloggt (FA-09).
     Skipped,
     /// Keine Mediendatei, ohne Log ignorieren.
     Irrelevant,
@@ -86,8 +89,22 @@ pub fn classify(file_name: &str) -> FileClass {
         .map(|(_, e)| e.to_ascii_lowercase());
     match ext.as_deref() {
         Some(e) if IMAGE_EXTENSIONS.contains(&e) => FileClass::Image,
+        Some(e) if VIDEO_EXTENSIONS.contains(&e) => FileClass::Video,
         Some(e) if SKIP_EXTENSIONS.contains(&e) => FileClass::Skipped,
         _ => FileClass::Irrelevant,
+    }
+}
+
+/// MIME-Typ eines unterstützten Videos anhand der Dateiendung (E-88).
+pub fn video_mime_type(file_name: &str) -> Option<&'static str> {
+    let ext = file_name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase());
+    match ext.as_deref() {
+        Some("mp4") => Some("video/mp4"),
+        Some("mov") => Some("video/quicktime"),
+        Some("webm") => Some("video/webm"),
+        _ => None,
     }
 }
 
@@ -562,9 +579,15 @@ mod tests {
         // FA-09 / E-04: HEIC wird nicht dekodiert, sondern geloggt.
         assert_eq!(classify("IMG_0042.HEIC"), FileClass::Skipped);
         assert_eq!(classify("a.heif"), FileClass::Skipped);
-        // E-07: Videodateien in Quellen werden ignoriert.
-        assert_eq!(classify("clip.mp4"), FileClass::Skipped);
-        assert_eq!(classify("clip.MOV"), FileClass::Skipped);
+        // E-88: MP4, MOV und WebM werden als Video erkannt, übrige übersprungen.
+        assert_eq!(classify("clip.mp4"), FileClass::Video);
+        assert_eq!(classify("clip.MOV"), FileClass::Video);
+        assert_eq!(classify("clip.webm"), FileClass::Video);
+        assert_eq!(classify("clip.mkv"), FileClass::Skipped);
+        assert_eq!(video_mime_type("clip.MP4"), Some("video/mp4"));
+        assert_eq!(video_mime_type("clip.mov"), Some("video/quicktime"));
+        assert_eq!(video_mime_type("clip.webm"), Some("video/webm"));
+        assert_eq!(video_mime_type("foto.jpg"), None);
     }
 
     #[test]
@@ -801,14 +824,11 @@ mod tests {
     fn haelt_die_gesperrten_formate_weiter_draussen() {
         // Gegenprobe zu E-37: GIF ist herausgenommen worden, E-04 und E-07
         // gelten unveraendert.
-        for name in [
-            "oma.heic",
-            "urlaub.HEIF",
-            "clip.mp4",
-            "clip.mov",
-            "foto.avif",
-        ] {
+        for name in ["oma.heic", "urlaub.HEIF", "clip.mkv", "clip.avi", "foto.avif"] {
             assert_eq!(classify(name), FileClass::Skipped, "{name}");
+        }
+        for name in ["clip.mp4", "clip.mov", "clip.webm"] {
+            assert_eq!(classify(name), FileClass::Video, "{name}");
         }
     }
 }

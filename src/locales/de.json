@@ -25,7 +25,9 @@
     "excluded": "Bild aus der Diashow entfernt",
     "openSettings": "Einstellungen öffnen",
     "holdHint": "Zum Öffnen gedrückt halten",
-    "brightnessLevel": "Helligkeit {level} %"
+    "brightnessLevel": "Helligkeit {level} %",
+    "muteVideo": "Ton aus",
+    "unmuteVideo": "Ton an"
   },
   "night": {
     "restUntil": "Ruhemodus bis {time}",
@@ -264,6 +266,10 @@
     "pairMode": "Hochformat paarweise zeigen",
     "pairModeHint": "Zwei Hochformatfotos nebeneinander auf dem Querformat-Display.",
     "pairModeHintPortrait": "Hochkant umgekehrt: zwei Querformatfotos übereinander.",
+    "includeVideos": "Videos einbeziehen",
+    "includeVideosHint": "MP4, MOV und WebM werden stumm bis 60 s abgespielt (Ton per Tipp zuschaltbar). Nach dem Einschalten Quellen abgleichen.",
+    "maxVideoBytes": "Maximale Videogröße",
+    "maxVideoBytesHint": "Größere Videodateien werden beim Abgleich übersprungen.",
     "overlays": "Einblendungen",
     "showClock": "Uhrzeit",
     "clockStyle": "Darstellung der Uhr",

@@ -85,7 +85,7 @@ pub fn parse_mail(raw: &[u8], max_attachment_bytes: u64) -> Option<ParsedMail> {
                 file_name: name,
                 bytes: data.to_vec(),
             }),
-            FileClass::Skipped => skipped.push(name),
+            FileClass::Video | FileClass::Skipped => skipped.push(name),
             FileClass::Irrelevant => {}
         }
     }

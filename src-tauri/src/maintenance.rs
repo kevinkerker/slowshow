@@ -680,6 +680,8 @@ mod tests {
             source_id: "s".into(),
             rel_path: name.into(),
             file_name: name.into(),
+            media_kind: crate::cache::MediaKind::Image,
+            mime_type: None,
             etag: None,
             remote_size: None,
             remote_mtime: None,

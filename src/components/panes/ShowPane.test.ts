@@ -84,6 +84,8 @@ const CONFIG = {
   },
   pairMode: false,
   kenBurns: false,
+  includeVideos: false,
+  maxVideoBytes: 50 * 1024 * 1024,
   protectSettings: false,
   orientation: 'auto',
   playback: { newBoost: true, leastRecentlyShown: true, clusterFilter: true, newestFirst: false },

@@ -62,6 +62,9 @@ pub struct Scheduler {
     boost_shows: HashMap<String, u8>,
     /// Zuletzt gezogene Bilder, neuestes zuletzt.
     history: VecDeque<String>,
+    /// Verlassene Bilder beim Zurückblättern — Vorwärts spielt sie wieder ab (FA-41).
+    #[serde(skip)]
+    forward: Vec<String>,
     /// Aufnahmezeit des zuletzt gezeigten Bildes — Bezug für den Cluster-Filter.
     last_taken_at: Option<i64>,
     /// Wie oft die Urne schon neu befüllt wurde. Nur für die Statistik.
@@ -94,6 +97,7 @@ impl Scheduler {
         self.bag.retain(|b| b != id);
         self.boost_shows.remove(id);
         self.history.retain(|h| h != id);
+        self.forward.retain(|f| f != id);
     }
 
     /// Mischt ein neu eingetroffenes Bild in den laufenden Durchlauf ein.
@@ -119,12 +123,20 @@ impl Scheduler {
 
     /// Vorheriges Bild aus der Historie (FA-41).
     ///
-    /// Verbraucht den Eintrag: zweimal zurück führt zwei Bilder zurück. Das
-    /// zurückgegebene Bild wandert *nicht* in die Urne zurück — es war in
-    /// diesem Durchlauf bereits an der Reihe.
+    /// Merkt das verlassene Bild auf `forward`, sodass ein anschließendes
+    /// Vorwärtsblättern wieder zu genau demselben Bild zurückkehrt (statt ein
+    /// neues aus der Urne zu ziehen). Am Anfang der Historie bleibt der erste
+    /// Eintrag erhalten.
     pub fn back(&mut self) -> Option<String> {
-        // Das letzte Element ist das gerade gezeigte; gebraucht wird das davor.
-        self.history.pop_back()?;
+        if self.history.len() < 2 {
+            return None;
+        }
+        if let Some(left) = self.history.pop_back() {
+            self.forward.push(left);
+            if self.forward.len() > HISTORY_LIMIT {
+                self.forward.remove(0);
+            }
+        }
         self.history.back().cloned()
     }
 
@@ -142,6 +154,20 @@ impl Scheduler {
     ) -> Option<String> {
         if candidates.is_empty() {
             return None;
+        }
+
+        // Nach dem Zurückblättern zuerst den Vorwärts-Stapel abarbeiten (FA-41).
+        while let Some(id) = self.forward.pop() {
+            if candidates.iter().any(|c| c == &id) {
+                self.history.push_back(id.clone());
+                while self.history.len() > HISTORY_LIMIT {
+                    self.history.pop_front();
+                }
+                if let Some(entry) = index.get(&id) {
+                    self.last_taken_at = entry.taken_at;
+                }
+                return Some(id);
+            }
         }
 
         if self.bag.is_empty() {
@@ -410,6 +436,8 @@ mod tests {
             source_id: "s".into(),
             rel_path: id.into(),
             file_name: format!("{id}.jpg"),
+            media_kind: crate::cache::MediaKind::Image,
+            mime_type: None,
             etag: None,
             remote_size: None,
             remote_mtime: None,
@@ -813,5 +841,45 @@ mod tests {
             dauer.as_millis() < 50,
             "Ziehung dauerte {dauer:?} bei 10.000 Bildern"
         );
+    }
+
+    #[test]
+    fn zurueck_und_wieder_vorwaerts_liefert_dasselbe_bild_fa_41() {
+        let entries = vec![
+            entry("a", OLD, Some(NOW - 300), Some(1000)),
+            entry("b", OLD, Some(NOW - 200), Some(2000)),
+            entry("c", OLD, Some(NOW - 100), Some(3000)),
+            entry("d", OLD, Some(NOW - 50), Some(4000)),
+        ];
+        let candidates: Vec<String> = entries.iter().map(|e| e.id.clone()).collect();
+        let idx = index_of(entries);
+        let cfg = PlaybackConfig::default();
+        let mut sched = Scheduler::new();
+        let mut rng = FixedRandom::new(&[0.0, 0.0, 0.0, 0.0]);
+
+        let first = sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).unwrap();
+        let second = sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).unwrap();
+        let third = sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).unwrap();
+
+        // Zwei Schritte zurück: third -> second -> first
+        assert_eq!(sched.back().as_deref(), Some(second.as_str()));
+        assert_eq!(sched.back().as_deref(), Some(first.as_str()));
+        // Am Anfang bleibt first erhalten, kein weiteres Zurück
+        assert_eq!(sched.back(), None);
+
+        // Zwei Schritte vorwärts: muss exakt second, dann third liefern
+        assert_eq!(
+            sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).as_deref(),
+            Some(second.as_str())
+        );
+        assert_eq!(
+            sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).as_deref(),
+            Some(third.as_str())
+        );
+        // Danach erst ein neues Bild (fourth)
+        let fourth = sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).unwrap();
+        assert_ne!(fourth, third);
+        assert_ne!(fourth, second);
+        assert_ne!(fourth, first);
     }
 }
