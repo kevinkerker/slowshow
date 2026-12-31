@@ -16,8 +16,20 @@ import SsButton from './SsButton.vue'
 import SsIconButton from './SsIconButton.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import * as api from '@/lib/api'
-import { dirOn, hasOwnDecision, setDir, within, type FolderSelection } from '@/lib/subfolders'
+import {
+  allSelected,
+  dirOn,
+  hasOwnDecision,
+  matchesFolderQuery,
+  noneSelected,
+  setDir,
+  within,
+  type FolderSelection,
+} from '@/lib/subfolders'
 import type { Source, SubfolderEntry } from '@/lib/types'
+
+/** Ab so vielen geladenen Ordnern blendet der Picker das Suchfeld ein (E-85). */
+const SEARCH_THRESHOLD = 10
 
 const props = defineProps<{
   /** Entwurf der Quelle zum Auflisten. `null`, solange Ordner oder Adresse fehlen. */
@@ -46,6 +58,7 @@ type Level =
 
 const levels = reactive<Record<string, Level>>({})
 const open = ref(new Set<string>())
+const searchQuery = ref('')
 
 /** Ändert sich Ordner oder Adresse, gilt nichts Gelesenes mehr. */
 const sourceKey = computed(() => (props.source ? JSON.stringify(props.source.kind) : ''))
@@ -55,6 +68,7 @@ watch(
   () => {
     for (const key of Object.keys(levels)) delete levels[key]
     open.value = new Set()
+    searchQuery.value = ''
     if (props.source && props.autoLoad) void load('')
   },
   { immediate: true },
@@ -97,6 +111,38 @@ function toggleOpen(entry: SubfolderEntry) {
 function set(path: string, on: boolean) {
   selection.value = setDir(selection.value, path, on)
 }
+
+function selectAll() {
+  selection.value = allSelected()
+}
+
+function selectNone() {
+  selection.value = noneSelected()
+}
+
+/** Alle bisher geladenen Ordner über alle Ebenen — Grundlage für Suche & Schwelle (E-85). */
+const loadedEntries = computed<SubfolderEntry[]>(() => {
+  const out: SubfolderEntry[] = []
+  for (const level of Object.values(levels)) {
+    if (level.status === 'ok') out.push(...level.entries)
+  }
+  return out
+})
+
+const showSearch = computed(() => loadedEntries.value.length >= SEARCH_THRESHOLD)
+const isSearching = computed(() => searchQuery.value.trim().length > 0)
+
+const filteredEntries = computed<SubfolderEntry[]>(() =>
+  loadedEntries.value.filter((e) => matchesFolderQuery(e, searchQuery.value)),
+)
+
+const rootEntries = computed<SubfolderEntry[]>(() =>
+  rootLevel.value?.status === 'ok' ? rootLevel.value.entries : [],
+)
+
+const activeCount = computed(
+  () => rootEntries.value.filter((e) => dirOn(selection.value, e.path)).length,
+)
 
 type Row =
   | { type: 'entry'; entry: SubfolderEntry; depth: number }
@@ -174,7 +220,42 @@ function indent(depth: number) {
         {{ t('sourceForm.subfoldersNone') }}
       </p>
 
-      <ul class="tree">
+      <div v-if="rootEntries.length > 0" class="toolbar">
+        <span class="count">
+          {{ t('sourceForm.subfoldersActiveCount', { active: activeCount, total: rootEntries.length }) }}
+        </span>
+        <div class="bulk-actions">
+          <SsButton variant="link" @click="selectAll">{{ t('sourceForm.subfoldersSelectAll') }}</SsButton>
+          <SsButton variant="link" @click="selectNone">{{ t('sourceForm.subfoldersSelectNone') }}</SsButton>
+        </div>
+      </div>
+
+      <input
+        v-if="showSearch"
+        v-model="searchQuery"
+        type="search"
+        class="search"
+        :placeholder="t('sourceForm.subfoldersSearchPlaceholder')"
+        :aria-label="t('sourceForm.subfoldersSearchPlaceholder')"
+      />
+
+      <ul v-if="isSearching" class="tree">
+        <li v-if="filteredEntries.length === 0" class="row status">
+          {{ t('sourceForm.subfoldersNoMatch') }}
+        </li>
+        <li v-for="entry in filteredEntries" :key="`hit:${entry.path}`" class="row">
+          <span class="expand-space" aria-hidden="true" />
+          <span class="name">{{ entry.path.includes('/') ? entry.path : entry.name }}</span>
+          <span v-if="entry.nomedia" class="badge">{{ t('sourceForm.subfoldersNomedia') }}</span>
+          <ToggleSwitch
+            :model-value="dirOn(selection, entry.path)"
+            :label="entry.name"
+            @update:model-value="set(entry.path, $event)"
+          />
+        </li>
+      </ul>
+
+      <ul v-else class="tree">
         <template v-for="row in rows" :key="row.type === 'entry' ? row.entry.path : `${row.type}:${row.path}`">
           <li v-if="row.type === 'entry'" class="row" :style="indent(row.depth)">
             <SsIconButton
@@ -235,10 +316,45 @@ function indent(depth: number) {
   min-width: 0;
 }
 
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ss-space-2);
+  padding: var(--ss-space-1) 0;
+  border-top: 1px solid var(--ss-border-soft);
+}
+
+.count {
+  font-size: var(--ss-fs-s);
+  color: var(--ss-text-muted);
+}
+
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ss-space-2);
+}
+
+.search {
+  width: 100%;
+  margin-bottom: var(--ss-space-1);
+  padding: var(--ss-space-1) var(--ss-space-2);
+  min-height: var(--ss-touch-target);
+  border: 1px solid var(--ss-border-strong);
+  border-radius: var(--ss-radius-s);
+  background: var(--ss-surface);
+  color: var(--ss-text-body);
+  font-size: var(--ss-fs-m);
+}
+
 .tree {
   list-style: none;
   margin: 0;
   padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .row {

@@ -221,6 +221,11 @@
     "subfoldersCollapse": "Collapse “{name}”",
     "subfoldersMissing": "not found",
     "subfoldersForget": "Forget “{name}”",
+    "subfoldersSelectAll": "All on",
+    "subfoldersSelectNone": "All off",
+    "subfoldersActiveCount": "{active} of {total} active",
+    "subfoldersSearchPlaceholder": "Filter folders …",
+    "subfoldersNoMatch": "No matching folders.",
     "includeNewSubfolders": "Add new subfolders automatically",
     "includeNewSubfoldersHint": "Folders added later appear in the slideshow without further action."
   },

@@ -3,6 +3,8 @@ import {
   allSelected,
   dirOn,
   hasOwnDecision,
+  matchesFolderQuery,
+  noneSelected,
   selectionOf,
   setDir,
   summaryOf,
@@ -135,5 +137,27 @@ describe('summaryOf (Karte, E-70)', () => {
   it('zählt ohne Automatik, was an ist', () => {
     expect(summaryOf(sel(['Urlaub', 'Familie/2025'], [], false, false))).toEqual({ kind: 'selected', n: 2 })
     expect(summaryOf(sel([], [], true, false))).toEqual({ kind: 'selected', n: 1 })
+  })
+})
+
+describe('noneSelected & matchesFolderQuery (E-85)', () => {
+  it('schaltet alles aus und erlaubt danach gezielt einen einzelnen Ordner', () => {
+    const leer = noneSelected()
+    expect(leer).toEqual(sel([], [], false, false))
+    expect(dirOn(leer, '')).toBe(false)
+    expect(dirOn(leer, 'Urlaub')).toBe(false)
+
+    const einer = setDir(leer, 'Urlaub', true)
+    expect(einer).toEqual(sel(['Urlaub'], [], false, false))
+    expect(dirOn(einer, 'Urlaub')).toBe(true)
+    expect(dirOn(einer, 'Andere')).toBe(false)
+  })
+
+  it('filtert Ordner unabhängig von Groß-/Kleinschreibung nach Name und Pfad', () => {
+    const e = { name: '2025', path: 'Urlaub/2025' }
+    expect(matchesFolderQuery(e, '')).toBe(true)
+    expect(matchesFolderQuery(e, '  urlaub ')).toBe(true)
+    expect(matchesFolderQuery(e, '2025')).toBe(true)
+    expect(matchesFolderQuery(e, 'familie')).toBe(false)
   })
 })

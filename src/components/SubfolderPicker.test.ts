@@ -162,4 +162,51 @@ describe('SubfolderPicker', () => {
     const { w } = picker({ source: null })
     expect(w.text()).toContain('Zuerst einen Ordner wählen.')
   })
+
+  it('wählt per „Alle aus“ und „Alle an“ schnell 1 aus vielen Ordnern (E-85)', async () => {
+    vi.spyOn(api, 'listSubfolders').mockResolvedValue(WHATSAPP)
+    const { w, selection } = picker()
+    await flushPromises()
+
+    expect(w.get('.count').text()).toBe('3 von 3 aktiv')
+
+    const alleAus = w.findAll('button').find((b) => b.text() === 'Alle aus')!
+    await alleAus.trigger('click')
+    expect(selection()).toEqual({ include: [], exclude: [], includeRoot: false, includeNew: false })
+    expect(w.get('.count').text()).toBe('0 von 3 aktiv')
+
+    await toggle(w, 'Urlaub').trigger('click')
+    expect(selection()).toEqual({ include: ['Urlaub'], exclude: [], includeRoot: false, includeNew: false })
+    expect(w.get('.count').text()).toBe('1 von 3 aktiv')
+
+    const alleAn = w.findAll('button').find((b) => b.text() === 'Alle an')!
+    await alleAn.trigger('click')
+    expect(selection()).toEqual(allSelected())
+    expect(w.get('.count').text()).toBe('3 von 3 aktiv')
+  })
+
+  it('blendet das Suchfeld erst ab 10 Ordnern ein und filtert live (E-85)', async () => {
+    vi.spyOn(api, 'listSubfolders').mockResolvedValue(WHATSAPP)
+    const klein = picker()
+    await flushPromises()
+    expect(klein.w.find('input.search').exists()).toBe(false)
+
+    const viele: SubfolderEntry[] = Array.from({ length: 12 }, (_, i) => ({
+      name: i === 7 ? 'Nordsee 2025' : `Ordner ${i + 1}`,
+      path: i === 7 ? 'Nordsee 2025' : `Ordner ${i + 1}`,
+      nomedia: false,
+      hasChildren: false,
+    }))
+    vi.spyOn(api, 'listSubfolders').mockResolvedValue(viele)
+    const gross = picker()
+    await flushPromises()
+
+    const suche = gross.w.get('input.search')
+    await suche.setValue('nordsee')
+    expect(gross.w.findAll('ul.tree li').length).toBe(1)
+    expect(gross.w.text()).toContain('Nordsee 2025')
+
+    await suche.setValue('gibtsnicht')
+    expect(gross.w.text()).toContain('Kein Ordner gefunden.')
+  })
 })

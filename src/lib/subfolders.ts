@@ -55,6 +55,21 @@ export function allSelected(): FolderSelection {
   return { include: [], exclude: [], includeRoot: true, includeNew: true }
 }
 
+/** Alles aus — für „1 aus 100“ (E-85): Wurzel, alle bestehenden und neue Ordner aus. */
+export function noneSelected(): FolderSelection {
+  return { include: [], exclude: [], includeRoot: false, includeNew: false }
+}
+
+/** Passt ein Ordnername oder -pfad zum Suchbegriff (E-85)? */
+export function matchesFolderQuery(
+  entry: { name: string; path: string },
+  query: string,
+): boolean {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  return entry.name.toLowerCase().includes(needle) || entry.path.toLowerCase().includes(needle)
+}
+
 function nearest(list: string[], dir: string): number {
   return list.filter((d) => within(dir, d)).reduce((max, d) => Math.max(max, d.length), -1)
 }

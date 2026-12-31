@@ -221,6 +221,11 @@
     "subfoldersCollapse": "„{name}“ zuklappen",
     "subfoldersMissing": "nicht gefunden",
     "subfoldersForget": "„{name}“ vergessen",
+    "subfoldersSelectAll": "Alle an",
+    "subfoldersSelectNone": "Alle aus",
+    "subfoldersActiveCount": "{active} von {total} aktiv",
+    "subfoldersSearchPlaceholder": "Ordner filtern …",
+    "subfoldersNoMatch": "Kein Ordner gefunden.",
     "includeNewSubfolders": "Neue Unterordner automatisch aufnehmen",
     "includeNewSubfoldersHint": "Ordner, die später dazukommen, erscheinen ohne Zutun in der Diashow."
   },
