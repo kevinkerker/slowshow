@@ -15,7 +15,9 @@ import { useConfigStore } from '@/stores/config'
 import * as api from '@/lib/api'
 import type { FilterFacets, PlaybackStats, TimeFilter } from '@/lib/types'
 import { formatInterval, formatRelativeTime } from '@/lib/format'
-import type { ClockStyle, FitMode, Orientation, PlayOrder } from '@/lib/types'
+import type { ClockStyle, FitMode, Orientation, OverlayVisibility, PlayOrder } from '@/lib/types'
+
+const OVERLAY_MODES: OverlayVisibility[] = ['off', 'onTap', 'on']
 
 const { t } = useI18n()
 const store = useConfigStore()
@@ -448,14 +450,20 @@ function orderLabel(order: PlayOrder): string {
       <h3 class="ss-label">{{ t('show.overlays') }}</h3>
 
       <SettingRow :label="t('show.showClock')">
-        <ToggleSwitch
-          :model-value="cfg.overlays.showClock"
-          :label="t('show.showClock')"
-          @update:model-value="(v) => store.patch((d) => (d.overlays.showClock = v))"
-        />
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: cfg.overlays.showClock === m }"
+            @click="store.patch((d) => (d.overlays.showClock = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
       </SettingRow>
 
-      <SettingRow v-if="cfg.overlays.showClock" :label="t('show.clockStyle')">
+      <SettingRow v-if="cfg.overlays.showClock !== 'off'" :label="t('show.clockStyle')">
         <div class="ss-segmented">
           <button
             v-for="style in CLOCK_STYLES"
@@ -470,43 +478,87 @@ function orderLabel(order: PlayOrder): string {
       </SettingRow>
 
       <SettingRow :label="t('show.showDate')">
-        <ToggleSwitch
-          :model-value="cfg.overlays.showDate"
-          :label="t('show.showDate')"
-          @update:model-value="(v) => store.patch((d) => (d.overlays.showDate = v))"
-        />
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: cfg.overlays.showDate === m }"
+            @click="store.patch((d) => (d.overlays.showDate = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
       </SettingRow>
 
       <SettingRow :label="t('show.showFileName')">
-        <ToggleSwitch
-          :model-value="cfg.overlays.showFileName"
-          :label="t('show.showFileName')"
-          @update:model-value="(v) => store.patch((d) => (d.overlays.showFileName = v))"
-        />
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: cfg.overlays.showFileName === m }"
+            @click="store.patch((d) => (d.overlays.showFileName = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
       </SettingRow>
 
       <SettingRow :label="t('show.showTakenAt')">
-        <ToggleSwitch
-          :model-value="cfg.overlays.showTakenAt"
-          :label="t('show.showTakenAt')"
-          @update:model-value="(v) => store.patch((d) => (d.overlays.showTakenAt = v))"
-        />
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: cfg.overlays.showTakenAt === m }"
+            @click="store.patch((d) => (d.overlays.showTakenAt = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
+      </SettingRow>
+
+      <SettingRow :label="t('show.showFolderName')" :hint="t('show.showFolderNameHint')">
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: cfg.overlays.showFolderName === m }"
+            @click="store.patch((d) => (d.overlays.showFolderName = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
       </SettingRow>
 
       <SettingRow :label="t('show.showSettingsButton')" :hint="t('show.showSettingsButtonHint')">
-        <ToggleSwitch
-          :model-value="cfg.overlays.showSettingsButton"
-          :label="t('show.showSettingsButton')"
-          @update:model-value="(v) => store.patch((d) => (d.overlays.showSettingsButton = v))"
-        />
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: cfg.overlays.showSettingsButton === m }"
+            @click="store.patch((d) => (d.overlays.showSettingsButton = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
       </SettingRow>
 
       <SettingRow :label="t('show.showExcludeButton')" :hint="t('show.showExcludeButtonHint')">
-        <ToggleSwitch
-          :model-value="cfg.overlays.showExcludeButton"
-          :label="t('show.showExcludeButton')"
-          @update:model-value="(v) => store.patch((d) => (d.overlays.showExcludeButton = v))"
-        />
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: cfg.overlays.showExcludeButton === m }"
+            @click="store.patch((d) => (d.overlays.showExcludeButton = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
       </SettingRow>
 
       <SettingRow

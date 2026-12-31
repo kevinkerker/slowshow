@@ -55,7 +55,22 @@ export function formatTakenAt(unixSeconds: number | null, locale: string): strin
   if (unixSeconds == null) return ''
   const d = new Date(unixSeconds * 1000)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+/**
+ * Direkter Elternordner aus einem relativen Dateipfad (E-87).
+ *
+ * `Urlaub/Nordsee 2025/IMG_1.jpg` → `Nordsee 2025`.
+ * Liegt das Foto direkt im Wurzelordner (`IMG_1.jpg`), greift `fallback` (Quellenname).
+ */
+export function folderNameOf(relPath: string, fallback = ''): string {
+  const parts = relPath
+    .split('/')
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (parts.length >= 2) return parts[parts.length - 2]
+  return fallback.trim()
 }
 
 /** Zeitpunkt des letzten Syncs als "vor 12 Min" (Entwurf: Quellenliste). */

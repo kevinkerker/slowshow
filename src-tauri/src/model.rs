@@ -179,21 +179,80 @@ impl Default for TransitionConfig {
 }
 
 /// Einblendbare Zusatzinformationen, einzeln schaltbar (FA-07).
+/// Sichtbarkeit einer Einblendung in der Diashow (FA-07, E-87).
+///
+/// Beim Einlesen werden zusätzlich alte Booleans (`true` = `On`, `false` = `Off`)
+/// akzeptiert, damit bestehende `config.json`-Dateien und Sicherungen ohne
+/// Umbruch laden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OverlayVisibility {
+    #[default]
+    Off,
+    OnTap,
+    On,
+}
+
+impl<'de> serde::Deserialize<'de> for OverlayVisibility {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = OverlayVisibility;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a boolean or one of \"off\", \"onTap\", \"on\"")
+            }
+
+            fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E> {
+                Ok(if v {
+                    OverlayVisibility::On
+                } else {
+                    OverlayVisibility::Off
+                })
+            }
+
+            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
+                match v {
+                    "off" => Ok(OverlayVisibility::Off),
+                    "onTap" => Ok(OverlayVisibility::OnTap),
+                    "on" => Ok(OverlayVisibility::On),
+                    other => Err(E::unknown_variant(other, &["off", "onTap", "on"])),
+                }
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+fn default_overlay_on() -> OverlayVisibility {
+    OverlayVisibility::On
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OverlayConfig {
-    pub show_clock: bool,
-    pub show_date: bool,
-    pub show_file_name: bool,
-    pub show_taken_at: bool,
+    #[serde(default = "default_overlay_on")]
+    pub show_clock: OverlayVisibility,
+    #[serde(default = "default_overlay_on")]
+    pub show_date: OverlayVisibility,
+    #[serde(default)]
+    pub show_file_name: OverlayVisibility,
+    #[serde(default)]
+    pub show_taken_at: OverlayVisibility,
+    /// Direkter Elternordner des Fotos, bei Root-Fotos Fallback auf Quellenname (E-87).
+    #[serde(default)]
+    pub show_folder_name: OverlayVisibility,
     /// Einbrennschutz: Overlays verschieben sich periodisch (NF-07).
     pub pixel_shift: bool,
     /// Zahnrad oben rechts — kurzer Weg in die Einstellungen (FA-40).
-    #[serde(default = "default_true")]
-    pub show_settings_button: bool,
+    #[serde(default = "default_overlay_on")]
+    pub show_settings_button: OverlayVisibility,
     /// Durchgestrichenes Auge — Bild aus der Diashow nehmen (FA-30).
-    #[serde(default = "default_true")]
-    pub show_exclude_button: bool,
+    #[serde(default = "default_overlay_on")]
+    pub show_exclude_button: OverlayVisibility,
     /// Hinweis, wenn Fotos auf Freigabe warten (F4, E-31).
     ///
     /// Abschaltbar, weil eine dauerhafte Einblendung der Ruhe des Entwurfs
@@ -209,13 +268,14 @@ pub struct OverlayConfig {
 impl Default for OverlayConfig {
     fn default() -> Self {
         Self {
-            show_clock: true,
-            show_date: true,
-            show_file_name: false,
-            show_taken_at: false,
+            show_clock: OverlayVisibility::On,
+            show_date: OverlayVisibility::On,
+            show_file_name: OverlayVisibility::Off,
+            show_taken_at: OverlayVisibility::Off,
+            show_folder_name: OverlayVisibility::Off,
             pixel_shift: true,
-            show_settings_button: true,
-            show_exclude_button: true,
+            show_settings_button: OverlayVisibility::On,
+            show_exclude_button: OverlayVisibility::On,
             show_quarantine_hint: true,
             clock_style: ClockStyle::Digital,
         }
@@ -891,6 +951,26 @@ mod tests {
         c.cache.prefetch_count = 200;
         c.clamp();
         assert_eq!(c.cache.prefetch_count, 12);
+    }
+
+    #[test]
+    fn overlay_visibility_liest_booleans_und_strings_e_87() {
+        let json = r#"{
+            "showClock": true,
+            "showDate": false,
+            "showFileName": "onTap",
+            "showTakenAt": "on",
+            "showFolderName": "off",
+            "pixelShift": true
+        }"#;
+        let o: OverlayConfig = serde_json::from_str(json).expect("muss lesen");
+        assert_eq!(o.show_clock, OverlayVisibility::On);
+        assert_eq!(o.show_date, OverlayVisibility::Off);
+        assert_eq!(o.show_file_name, OverlayVisibility::OnTap);
+        assert_eq!(o.show_taken_at, OverlayVisibility::On);
+        assert_eq!(o.show_folder_name, OverlayVisibility::Off);
+        assert_eq!(o.show_settings_button, OverlayVisibility::On);
+        assert_eq!(o.show_exclude_button, OverlayVisibility::On);
     }
 
     #[test]

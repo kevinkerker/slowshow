@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { DEVICE_CONTROLLED_BRIGHTNESS, EVENTS, slideIds, type Slide } from './types'
+import {
+  DEVICE_CONTROLLED_BRIGHTNESS,
+  EVENTS,
+  isOverlayVisible,
+  slideIds,
+  type Slide,
+} from './types'
 
 describe('slideIds', () => {
   it('liefert eine Id für ein Einzelbild', () => {
@@ -46,5 +52,22 @@ describe('EVENTS', () => {
   it('kennt das Schliessen der Smart-Home-Ansicht wie state::events (FA-46)', () => {
     // Kommt es nicht an, bliebe die Diashow nach der Rueckkehr angehalten.
     expect(EVENTS.smartHomeClosed).toBe('slowshow://smart-home-closed')
+  })
+})
+
+describe('isOverlayVisible (E-87)', () => {
+  it('unterscheidet Aus, Bei Tipp und An', () => {
+    expect(isOverlayVisible('off', false)).toBe(false)
+    expect(isOverlayVisible('off', true)).toBe(false)
+    expect(isOverlayVisible('onTap', false)).toBe(false)
+    expect(isOverlayVisible('onTap', true)).toBe(true)
+    expect(isOverlayVisible('on', false)).toBe(true)
+    expect(isOverlayVisible('on', true)).toBe(true)
+  })
+
+  it('verträgt alte boolesche Werte abwärtskompatibel', () => {
+    expect(isOverlayVisible(true, false)).toBe(true)
+    expect(isOverlayVisible(false, true)).toBe(false)
+    expect(isOverlayVisible(undefined, true)).toBe(false)
   })
 })

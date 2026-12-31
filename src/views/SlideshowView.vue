@@ -28,7 +28,7 @@ import {
 import { usePixelShift } from '@/composables/usePixelShift'
 import * as api from '@/lib/api'
 import { retryUntilResolved } from '@/lib/retry'
-import { EVENTS } from '@/lib/types'
+import { EVENTS, isOverlayVisible } from '@/lib/types'
 import { listen } from '@tauri-apps/api/event'
 
 const router = useRouter()
@@ -38,6 +38,42 @@ const show = useSlideshowStore()
 
 const toast = ref<string | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+/** Dauer, für die „Bei Tipp“-Einblendungen nach einer Berührung sichtbar bleiben (E-87). */
+const OVERLAY_REVEAL_MS = 5000
+const overlaysRevealed = ref(false)
+let revealTimer: ReturnType<typeof setTimeout> | null = null
+
+function revealOverlays() {
+  if (!show.hasImages || !active.value) return
+  overlaysRevealed.value = true
+  if (revealTimer) clearTimeout(revealTimer)
+  revealTimer = setTimeout(() => {
+    overlaysRevealed.value = false
+  }, OVERLAY_REVEAL_MS)
+}
+
+const showClock = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showClock, overlaysRevealed.value),
+)
+const showDate = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showDate, overlaysRevealed.value),
+)
+const showFileName = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showFileName, overlaysRevealed.value),
+)
+const showTakenAt = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showTakenAt, overlaysRevealed.value),
+)
+const showFolderName = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showFolderName, overlaysRevealed.value),
+)
+const showSettingsButton = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showSettingsButton, overlaysRevealed.value),
+)
+const showExcludeButton = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showExcludeButton, overlaysRevealed.value),
+)
 
 const cfg = computed(() => config.config)
 const active = computed(() => config.display?.slideshowActive ?? true)
@@ -224,6 +260,7 @@ function openSettings() {
  */
 function onPointerDown(e: PointerEvent) {
   show.resumeFromSmartHome()
+  revealOverlays()
   ;(e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId)
   gestures.down(e.clientX, e.clientY, e.pointerId)
 }
@@ -284,6 +321,7 @@ onBeforeUnmount(() => {
   unlistenSync?.()
   show.dispose()
   if (toastTimer) clearTimeout(toastTimer)
+  if (revealTimer) clearTimeout(revealTimer)
 })
 </script>
 
@@ -310,15 +348,15 @@ onBeforeUnmount(() => {
     <!-- Verlauf für die Lesbarkeit der Einblendungen. Nur dort, wo etwas
          steht — ein Bild ohne Einblendungen bleibt unangetastet. -->
     <div
-      v-if="cfg && (cfg.overlays.showClock || cfg.overlays.showDate || cfg.overlays.showFileName || cfg.overlays.showTakenAt)"
+      v-if="cfg && (showClock || showDate || showFileName || showTakenAt || showFolderName)"
       class="scrim"
       aria-hidden="true"
     />
 
     <template v-if="cfg && show.hasImages">
       <ClockOverlay
-        :show-clock="cfg.overlays.showClock"
-        :show-date="cfg.overlays.showDate"
+        :show-clock="showClock"
+        :show-date="showDate"
         :clock-style="cfg.overlays.clockStyle"
         :pixel-shift="cfg.overlays.pixelShift"
         :language="cfg.language"
@@ -326,8 +364,9 @@ onBeforeUnmount(() => {
       <CaptionOverlay
         :entry="currentEntry"
         :source-name="currentSourceName"
-        :show-file-name="cfg.overlays.showFileName"
-        :show-taken-at="cfg.overlays.showTakenAt"
+        :show-file-name="showFileName"
+        :show-taken-at="showTakenAt"
+        :show-folder-name="showFolderName"
         :pixel-shift="cfg.overlays.pixelShift"
         :language="cfg.language"
       />
@@ -390,36 +429,40 @@ onBeforeUnmount(() => {
          laufen vor dem Klick. Ohne das schaltete ein Tipp auf die Schaltfläche
          zusätzlich ein Bild weiter, und langes Drücken öffnete die
          Einstellungen. -->
-    <button
-      v-if="!isEmpty && cfg?.overlays.showSettingsButton"
-      class="corner-button settings-hint"
-      :title="t('slideshow.openSettings')"
-      :aria-label="t('slideshow.openSettings')"
-      @pointerdown.stop
-      @pointerup.stop
-      @click.stop="openSettings"
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3.2" />
-        <path d="M19.2 14.6a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.55v.17a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1.03H2.6a2 2 0 0 1 0-4h.09A1.7 1.7 0 0 0 4.24 8.4a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 9.71 2.5v-.17a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.55 1.03h.17a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1.03z" />
-      </svg>
-    </button>
+    <Transition name="fade">
+      <button
+        v-if="!isEmpty && showSettingsButton"
+        class="corner-button settings-hint"
+        :title="t('slideshow.openSettings')"
+        :aria-label="t('slideshow.openSettings')"
+        @pointerdown.stop
+        @pointerup.stop
+        @click.stop="openSettings"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M19.2 14.6a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.55v.17a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1.03H2.6a2 2 0 0 1 0-4h.09A1.7 1.7 0 0 0 4.24 8.4a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 9.71 2.5v-.17a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.55 1.03h.17a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1.03z" />
+        </svg>
+      </button>
+    </Transition>
 
-    <button
-      v-if="show.hasImages && active && cfg?.overlays.showExcludeButton"
-      class="corner-button exclude-hint"
-      :class="{ alone: !cfg?.overlays.showSettingsButton }"
-      :aria-label="t('slideshow.excludeImage')"
-      :title="t('slideshow.excludeImage')"
-      @pointerdown.stop
-      @pointerup.stop
-      @click.stop="excludeCurrent"
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17.94 17.94A10.1 10.1 0 0 1 12 20c-7 0-10-8-10-8a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-        <path d="M2 2 L22 22" />
-      </svg>
-    </button>
+    <Transition name="fade">
+      <button
+        v-if="show.hasImages && active && showExcludeButton"
+        class="corner-button exclude-hint"
+        :class="{ alone: !showSettingsButton }"
+        :aria-label="t('slideshow.excludeImage')"
+        :title="t('slideshow.excludeImage')"
+        @pointerdown.stop
+        @pointerup.stop
+        @click.stop="excludeCurrent"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.94 17.94A10.1 10.1 0 0 1 12 20c-7 0-10-8-10-8a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+          <path d="M2 2 L22 22" />
+        </svg>
+      </button>
+    </Transition>
   </div>
 </template>
 

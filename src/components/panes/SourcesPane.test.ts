@@ -141,4 +141,43 @@ describe('SourcesPane', () => {
 
     expect(remove).not.toHaveBeenCalled()
   })
+
+  it('stößt nach geänderter Unterordner-Auswahl automatisch einen Abgleich an (E-86)', async () => {
+    vi.spyOn(store, 'updateSource').mockResolvedValue()
+    const syncSpy = vi.spyOn(store, 'syncSource').mockResolvedValue(REPORT)
+    const w = pane()
+
+    await w.get('.action-edit').trigger('click')
+    const dialog = w.findComponent({ name: 'SourceDialog' })
+    dialog.vm.$emit('save', { ...NAS, subfolders: ['Urlaub'], includeNewSubfolders: false }, undefined)
+    await flushPromises()
+
+    expect(syncSpy).toHaveBeenCalledWith('nas')
+  })
+
+  it('stößt beim reinen Umbenennen keinen unnötigen Abgleich an (E-86)', async () => {
+    vi.spyOn(store, 'updateSource').mockResolvedValue()
+    const syncSpy = vi.spyOn(store, 'syncSource').mockResolvedValue(REPORT)
+    const w = pane()
+
+    await w.get('.action-edit').trigger('click')
+    const dialog = w.findComponent({ name: 'SourceDialog' })
+    dialog.vm.$emit('save', { ...NAS, name: 'Neuer Name', syncIntervalMinutes: 120 }, undefined)
+    await flushPromises()
+
+    expect(syncSpy).not.toHaveBeenCalled()
+  })
+
+  it('stößt nach dem Anlegen einer neuen Quelle automatisch den ersten Abgleich an (E-86)', async () => {
+    vi.spyOn(store, 'addSource').mockResolvedValue()
+    const syncSpy = vi.spyOn(store, 'syncSource').mockResolvedValue(REPORT)
+    const w = pane()
+
+    await w.get('button.add').trigger('click')
+    const dialog = w.findComponent({ name: 'SourceDialog' })
+    dialog.vm.$emit('save', { ...NAS, id: 'neu', name: 'Neu' }, 'geheim')
+    await flushPromises()
+
+    expect(syncSpy).toHaveBeenCalledWith('neu')
+  })
 })

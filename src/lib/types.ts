@@ -59,17 +59,32 @@ export interface TransitionConfig {
 }
 
 /** Einblendungen, einzeln schaltbar (FA-07). */
+/** Sichtbarkeit einer Diashow-Einblendung (FA-07, E-87). */
+export type OverlayVisibility = 'off' | 'onTap' | 'on'
+
+/** Ist ein Overlay bei aktuellem `revealed`-Zustand sichtbar (E-87)? */
+export function isOverlayVisible(
+  mode: OverlayVisibility | boolean | undefined,
+  revealed: boolean,
+): boolean {
+  if (mode === 'on' || mode === true) return true
+  if (mode === 'onTap') return revealed
+  return false
+}
+
 export interface OverlayConfig {
-  showClock: boolean
-  showDate: boolean
-  showFileName: boolean
-  showTakenAt: boolean
+  showClock: OverlayVisibility
+  showDate: OverlayVisibility
+  showFileName: OverlayVisibility
+  showTakenAt: OverlayVisibility
+  /** Direkter Elternordner des Fotos, Fallback Quellenname (E-87). */
+  showFolderName: OverlayVisibility
   /** Einbrennschutz durch periodisches Verschieben (NF-07). */
   pixelShift: boolean
   /** Zahnrad oben rechts — kurzer Weg in die Einstellungen (FA-40). */
-  showSettingsButton: boolean
+  showSettingsButton: OverlayVisibility
   /** Durchgestrichenes Auge — Bild aus der Diashow nehmen (FA-30). */
-  showExcludeButton: boolean
+  showExcludeButton: OverlayVisibility
   /** Hinweis, wenn Fotos auf Freigabe warten (F4, E-31). */
   showQuarantineHint: boolean
   /** Ziffern oder Zeiger für die Uhr über dem Foto (E-20). */

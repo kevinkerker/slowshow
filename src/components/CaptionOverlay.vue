@@ -7,7 +7,7 @@
  */
 import { computed, toRef } from 'vue'
 import { usePixelShift } from '@/composables/usePixelShift'
-import { formatTakenAt, stripExtension } from '@/lib/format'
+import { folderNameOf, formatTakenAt, stripExtension } from '@/lib/format'
 import { localeTag, type Language } from '@/lib/i18n'
 import type { CacheEntry } from '@/lib/types'
 
@@ -16,6 +16,7 @@ const props = defineProps<{
   sourceName: string
   showFileName: boolean
   showTakenAt: boolean
+  showFolderName: boolean
   pixelShift: boolean
   language: Language
 }>()
@@ -26,14 +27,17 @@ const title = computed(() =>
   props.showFileName && props.entry ? stripExtension(props.entry.fileName) : '',
 )
 
-/** Zweite Zeile: „Juni 2025 · Nextcloud" — beide Teile optional. */
+/** Zweite Zeile: „14. Juni 2025 · Nordsee 2025" — beide Teile einzeln schaltbar (E-87). */
 const meta = computed(() => {
   const parts: string[] = []
   if (props.showTakenAt && props.entry?.takenAt != null) {
     const when = formatTakenAt(props.entry.takenAt, localeTag(props.language))
     if (when) parts.push(when)
   }
-  if (props.showTakenAt && props.sourceName) parts.push(props.sourceName)
+  if (props.showFolderName && props.entry) {
+    const folder = folderNameOf(props.entry.relPath, props.sourceName)
+    if (folder) parts.push(folder)
+  }
   return parts.join(' · ')
 })
 

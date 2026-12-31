@@ -125,7 +125,7 @@ mod tests {
             order: PlayOrder::FileName,
             ..Default::default()
         };
-        c.overlays.show_file_name = true;
+        c.overlays.show_file_name = crate::model::OverlayVisibility::OnTap;
         c.sources.push(Source {
             id: "nas".into(),
             name: "NAS Fotoarchiv".into(),
@@ -152,7 +152,7 @@ mod tests {
         let back = store2.load();
         assert_eq!(back.interval_seconds, 120);
         assert_eq!(back.order, PlayOrder::FileName);
-        assert!(back.overlays.show_file_name);
+        assert_eq!(back.overlays.show_file_name, crate::model::OverlayVisibility::OnTap);
         assert_eq!(back.sources.len(), 1);
         assert_eq!(back.sources[0].name, "NAS Fotoarchiv");
         assert_eq!(back.sources[0].subfolders, vec!["Urlaub"]);

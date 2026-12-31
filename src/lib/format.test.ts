@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   clockAngles,
+  folderNameOf,
   formatBytes,
   formatClock,
   formatDateLine,
@@ -64,10 +65,10 @@ describe('formatDateLine', () => {
   })
 })
 
-describe('formatTakenAt', () => {
-  it('zeigt Monat und Jahr', () => {
+describe('formatTakenAt (E-87)', () => {
+  it('zeigt Tag, Monat und Jahr', () => {
     const ts = Math.floor(new Date(2025, 5, 15).getTime() / 1000)
-    expect(formatTakenAt(ts, 'de-DE')).toBe('Juni 2025')
+    expect(formatTakenAt(ts, 'de-DE')).toBe('15. Juni 2025')
   })
 
   it('liefert bei fehlendem Datum eine leere Zeichenkette', () => {
@@ -77,6 +78,18 @@ describe('formatTakenAt', () => {
 
   it('verträgt einen unsinnigen Zeitstempel', () => {
     expect(formatTakenAt(Number.NaN, 'de-DE')).toBe('')
+  })
+})
+
+describe('folderNameOf (E-87)', () => {
+  it('liefert den direkten Elternordner aus einem verschachtelten Pfad', () => {
+    expect(folderNameOf('Urlaub/Nordsee 2025/IMG_1234.jpg', 'NAS')).toBe('Nordsee 2025')
+    expect(folderNameOf('Familie/foto.jpg', 'NAS')).toBe('Familie')
+  })
+
+  it('fällt bei Fotos im Wurzelordner auf den Quellennamen zurück', () => {
+    expect(folderNameOf('IMG_1234.jpg', 'Nextcloud')).toBe('Nextcloud')
+    expect(folderNameOf('IMG_1234.jpg')).toBe('')
   })
 })
 

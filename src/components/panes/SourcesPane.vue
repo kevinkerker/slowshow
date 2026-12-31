@@ -82,13 +82,31 @@ function openEdit(source: Source) {
   dialogOpen.value = true
 }
 
+/** Hat sich etwas geändert, das andere Bilder holt oder abräumt (E-86)? */
+function needsSyncAfterEdit(before: Source, after: Source, passwordChanged: boolean): boolean {
+  if (passwordChanged) return true
+  if (JSON.stringify(before.kind) !== JSON.stringify(after.kind)) return true
+  if (JSON.stringify(before.subfolders) !== JSON.stringify(after.subfolders)) return true
+  if (JSON.stringify(before.excludedSubfolders) !== JSON.stringify(after.excludedSubfolders)) {
+    return true
+  }
+  if (before.includeRoot !== after.includeRoot) return true
+  if (before.includeNewSubfolders !== after.includeNewSubfolders) return true
+  if (before.minWidth !== after.minWidth || before.minHeight !== after.minHeight) return true
+  return false
+}
+
 async function onSave(source: Source, password: string | undefined) {
   saveError.value = ''
   try {
-    const exists = store.sources.some((s) => s.id === source.id)
-    if (exists) await store.updateSource(source, password)
+    const before = store.sources.find((s) => s.id === source.id)
+    if (before) await store.updateSource(source, password)
     else await store.addSource(source, password)
     dialogOpen.value = false
+    const shouldSync =
+      source.enabled &&
+      (!before || needsSyncAfterEdit(before, source, Boolean(password && password.length > 0)))
+    if (shouldSync) void sync(source)
   } catch (e) {
     // Ohne diesen Zweig blieb der Dialog bei einem Fehler einfach offen
     // stehen — ohne Meldung, ohne Hinweis, was schiefging.

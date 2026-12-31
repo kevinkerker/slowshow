@@ -36,6 +36,11 @@
     "portrait": "Hoch",
     "auto": "Automatisch"
   },
+  "overlayMode": {
+    "off": "Aus",
+    "onTap": "Bei Tipp",
+    "on": "An"
+  },
   "images": {
     "count": "{n} Bilder",
     "empty": "Noch keine Bilder im Cache.",
@@ -265,6 +270,8 @@
     "showDate": "Datum",
     "showFileName": "Dateiname",
     "showTakenAt": "Aufnahmedatum",
+    "showFolderName": "Ordnername",
+    "showFolderNameHint": "Zeigt den direkten Unterordner des Fotos (bei Hauptordner-Fotos den Quellennamen).",
     "quarantineHint": "Hinweis auf wartende Fotos",
     "quarantineHintHint": "Zeigt am Rahmen, wenn Fotos von unbekannten Absendern auf Freigabe warten.",
     "pixelShift": "Einbrennschutz",

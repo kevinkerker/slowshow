@@ -36,6 +36,11 @@
     "portrait": "Portrait",
     "auto": "Automatic"
   },
+  "overlayMode": {
+    "off": "Off",
+    "onTap": "On tap",
+    "on": "On"
+  },
   "images": {
     "count": "{n} photos",
     "empty": "No photos in the cache yet.",
@@ -265,6 +270,8 @@
     "showDate": "Date",
     "showFileName": "File name",
     "showTakenAt": "Date taken",
+    "showFolderName": "Folder name",
+    "showFolderNameHint": "Shows the photo’s direct subfolder (or the source name for root photos).",
     "quarantineHint": "Notice about waiting photos",
     "quarantineHintHint": "Shows on the frame when photos from unknown senders await approval.",
     "pixelShift": "Burn-in protection",
