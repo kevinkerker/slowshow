@@ -364,3 +364,6 @@ export const mqttReconnect = (): Promise<MqttStatus> => invoke('mqtt_reconnect')
 
 export const syncNow = (sourceId?: string): Promise<SyncReport[]> =>
   invoke('sync_now', { sourceId: sourceId ?? null })
+
+/** Setzt Delta-Markierungen für Bilder ohne GPS zurück und stößt Sync an (E-89). */
+export const rescanMetadata = (): Promise<number> => invoke('rescan_metadata')

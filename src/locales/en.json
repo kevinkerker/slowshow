@@ -99,6 +99,9 @@
     "excludedFromShow": "excluded from slideshow",
     "accessLost": "Access expired — please pick the folder again",
     "syncNow": "Sync now",
+    "rescanMetadata": "Rescan metadata",
+    "rescanStarted": "Rescanning geo metadata for {n} photos…",
+    "rescanNone": "All photos already have geo metadata.",
     "syncing": "Syncing …",
     "scanning": "Scanning {path}",
     "edit": "Edit",
@@ -280,6 +283,8 @@
     "showTakenAt": "Date taken",
     "showFolderName": "Folder name",
     "showFolderNameHint": "Shows the photo’s direct subfolder (or the source name for root photos).",
+    "showLocation": "Location",
+    "showLocationHint": "Offline place name from EXIF GPS; tapping the location opens the map.",
     "quarantineHint": "Notice about waiting photos",
     "quarantineHintHint": "Shows on the frame when photos from unknown senders await approval.",
     "pixelShift": "Burn-in protection",
@@ -440,5 +445,11 @@
     "delete": "Delete",
     "back": "Back",
     "error": "Error"
+  },
+  "map": {
+    "title": "Location",
+    "close": "Close",
+    "offline": "Map requires an internet connection.",
+    "autoCloseHint": "Closes automatically after 60 seconds"
   }
 }

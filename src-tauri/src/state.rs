@@ -1275,6 +1275,8 @@ mod tests {
             width: w,
             height: h,
             taken_at: None,
+            latitude: None,
+            longitude: None,
         }
     }
 

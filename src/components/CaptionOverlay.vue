@@ -2,12 +2,13 @@
 /**
  * Bildunterschrift unten rechts (FA-07, Artboard „Diashow").
  *
- * Dateiname in Cormorant Garamond kursiv, darunter Aufnahmedatum und Quelle in
- * Versalien — genau die Aufteilung aus dem Entwurf.
+ * Dateiname in Cormorant Garamond kursiv, darunter Aufnahmedatum, Ort und
+ * Ordner in Versalien — alle einzeln schaltbar (E-87, E-89). Ein Tipp auf den
+ * Ort öffnet das In-App-Kartenmodal.
  */
 import { computed, toRef } from 'vue'
 import { usePixelShift } from '@/composables/usePixelShift'
-import { folderNameOf, formatTakenAt, stripExtension } from '@/lib/format'
+import { folderNameOf, formatLocation, formatTakenAt, stripExtension } from '@/lib/format'
 import { localeTag, type Language } from '@/lib/i18n'
 import type { CacheEntry } from '@/lib/types'
 
@@ -17,9 +18,12 @@ const props = defineProps<{
   showFileName: boolean
   showTakenAt: boolean
   showFolderName: boolean
+  showLocation?: boolean
   pixelShift: boolean
   language: Language
 }>()
+
+const emit = defineEmits<{ openMap: [] }>()
 
 const { transform } = usePixelShift(toRef(props, 'pixelShift'))
 
@@ -27,27 +31,56 @@ const title = computed(() =>
   props.showFileName && props.entry ? stripExtension(props.entry.fileName) : '',
 )
 
-/** Zweite Zeile: „14. Juni 2025 · Nordsee 2025" — beide Teile einzeln schaltbar (E-87). */
-const meta = computed(() => {
-  const parts: string[] = []
-  if (props.showTakenAt && props.entry?.takenAt != null) {
-    const when = formatTakenAt(props.entry.takenAt, localeTag(props.language))
-    if (when) parts.push(when)
-  }
-  if (props.showFolderName && props.entry) {
-    const folder = folderNameOf(props.entry.relPath, props.sourceName)
-    if (folder) parts.push(folder)
-  }
-  return parts.join(' · ')
+const takenText = computed(() => {
+  if (!props.showTakenAt || props.entry?.takenAt == null) return ''
+  return formatTakenAt(props.entry.takenAt, localeTag(props.language))
 })
 
-const visible = computed(() => title.value !== '' || meta.value !== '')
+const locationText = computed(() => {
+  if (!props.showLocation || !props.entry) return ''
+  return formatLocation(
+    props.entry.locationCity,
+    props.entry.locationCountry,
+    localeTag(props.language),
+  )
+})
+
+const hasCoords = computed(
+  () => props.entry?.latitude != null && props.entry?.longitude != null,
+)
+
+const folderText = computed(() => {
+  if (!props.showFolderName || !props.entry) return ''
+  return folderNameOf(props.entry.relPath, props.sourceName)
+})
+
+const hasMeta = computed(
+  () => takenText.value !== '' || locationText.value !== '' || folderText.value !== '',
+)
+
+const visible = computed(() => title.value !== '' || hasMeta.value)
 </script>
 
 <template>
   <div v-if="visible" class="caption" :style="{ transform }">
     <div v-if="title" class="title">{{ title }}</div>
-    <div v-if="meta" class="meta">{{ meta }}</div>
+    <div v-if="hasMeta" class="meta">
+      <span v-if="takenText">{{ takenText }}</span>
+      <span v-if="takenText && (locationText || folderText)" class="sep"> · </span>
+      <button
+        v-if="locationText && hasCoords"
+        type="button"
+        class="location-btn"
+        @pointerdown.stop
+        @pointerup.stop
+        @click.stop="emit('openMap')"
+      >
+        {{ locationText }}
+      </button>
+      <span v-else-if="locationText">{{ locationText }}</span>
+      <span v-if="locationText && folderText" class="sep"> · </span>
+      <span v-if="folderText">{{ folderText }}</span>
+    </div>
   </div>
 </template>
 
@@ -87,6 +120,28 @@ const visible = computed(() => title.value !== '' || meta.value !== '')
   letter-spacing: 0.18em;
   text-transform: uppercase;
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
+}
+
+.location-btn {
+  pointer-events: auto;
+  display: inline;
+  padding: 2px 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-shadow: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 239, 233, 0.35);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.location-btn:active {
+  color: rgba(242, 239, 233, 0.92);
 }
 
 @media (max-width: 900px) {

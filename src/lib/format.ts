@@ -73,6 +73,51 @@ export function folderNameOf(relPath: string, fallback = ''): string {
   return fallback.trim()
 }
 
+/**
+ * Formatiert den Aufnahmeort (E-89): im Inland nur „Stadt“, im Ausland
+ * „Stadt, Land“ (Ländername lokalisiert via `Intl.DisplayNames`).
+ */
+export function formatLocation(
+  city: string | null | undefined,
+  countryCode: string | null | undefined,
+  locale: string,
+): string {
+  const cleanCity = city?.trim() ?? ''
+  if (!cleanCity) return ''
+  const cc = countryCode?.trim().toUpperCase() ?? ''
+  if (!cc) return cleanCity
+
+  const homeRegion = locale.split(/[-_]/)[1]?.toUpperCase() ?? ''
+  if (homeRegion && cc === homeRegion) return cleanCity
+
+  try {
+    const names = new Intl.DisplayNames([locale], { type: 'region' })
+    const country = names.of(cc)
+    if (country && country !== cc) return `${cleanCity}, ${country}`
+  } catch {
+    // Ältere WebViews ohne Intl.DisplayNames fallen auf den ISO-Code zurück.
+  }
+  return `${cleanCity}, ${cc}`
+}
+
+/** Formatiert Dezimalgrad-Koordinaten kompakt für die Kartenansicht (E-89). */
+export function formatCoords(lat: number, lon: number): string {
+  const ns = lat >= 0 ? 'N' : 'S'
+  const ew = lon >= 0 ? 'E' : 'W'
+  return `${Math.abs(lat).toFixed(4)}° ${ns}, ${Math.abs(lon).toFixed(4)}° ${ew}`
+}
+
+/** Erzeugt die OpenStreetMap-Embed-URL mit Marker-Pin (E-89). */
+export function osmEmbedUrl(lat: number, lon: number, delta = 0.02): string {
+  const left = (lon - delta).toFixed(5)
+  const bottom = (lat - delta).toFixed(5)
+  const right = (lon + delta).toFixed(5)
+  const top = (lat + delta).toFixed(5)
+  const mlat = lat.toFixed(5)
+  const mlon = lon.toFixed(5)
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${left}%2C${bottom}%2C${right}%2C${top}&layer=mapnik&marker=${mlat}%2C${mlon}`
+}
+
 /** Zeitpunkt des letzten Syncs als "vor 12 Min" (Entwurf: Quellenliste). */
 export function formatRelativeTime(
   unixSeconds: number | null,

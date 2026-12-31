@@ -4,11 +4,14 @@ import {
   folderNameOf,
   formatBytes,
   formatClock,
+  formatCoords,
   formatDateLine,
   formatDimensions,
   formatInterval,
+  formatLocation,
   formatRelativeTime,
   formatTakenAt,
+  osmEmbedUrl,
   stripExtension,
 } from './format'
 
@@ -168,5 +171,22 @@ describe('stripExtension', () => {
 describe('formatDimensions', () => {
   it('nutzt das typografische Malzeichen', () => {
     expect(formatDimensions(1920, 1080)).toBe('1920 × 1080')
+  })
+})
+
+describe('formatLocation / formatCoords / osmEmbedUrl (E-89)', () => {
+  it('zeigt im Inland nur die Stadt und im Ausland Stadt + Land', () => {
+    expect(formatLocation('Westerland', 'DE', 'de-DE')).toBe('Westerland')
+    expect(formatLocation('Rome', 'IT', 'de-DE')).toBe('Rome, Italien')
+    expect(formatLocation('Rome', 'IT', 'en-US')).toBe('Rome, Italy')
+    expect(formatLocation(null, 'DE', 'de-DE')).toBe('')
+  })
+
+  it('formatiert Koordinaten und baut eine OSM-Embed-URL mit Marker', () => {
+    expect(formatCoords(41.8902, 12.4922)).toBe('41.8902° N, 12.4922° E')
+    expect(formatCoords(-33.8688, -151.2093)).toBe('33.8688° S, 151.2093° W')
+    const url = osmEmbedUrl(41.8902, 12.4922)
+    expect(url).toContain('https://www.openstreetmap.org/export/embed.html?')
+    expect(url).toContain('marker=41.89020%2C12.49220')
   })
 })

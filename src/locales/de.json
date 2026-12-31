@@ -99,6 +99,9 @@
     "excludedFromShow": "aus Diashow ausgenommen",
     "accessLost": "Zugriff abgelaufen — Ordner erneut auswählen",
     "syncNow": "Jetzt synchronisieren",
+    "rescanMetadata": "Metadaten neu einlesen",
+    "rescanStarted": "Geo-Metadaten werden für {n} Fotos neu eingelesen…",
+    "rescanNone": "Alle Fotos haben bereits Geo-Metadaten.",
     "syncing": "Synchronisiere …",
     "scanning": "Durchsuche {path}",
     "edit": "Bearbeiten",
@@ -280,6 +283,8 @@
     "showTakenAt": "Aufnahmedatum",
     "showFolderName": "Ordnername",
     "showFolderNameHint": "Zeigt den direkten Unterordner des Fotos (bei Hauptordner-Fotos den Quellennamen).",
+    "showLocation": "Aufnahmeort",
+    "showLocationHint": "Offline-Ortsname aus EXIF-GPS; ein Tipp auf den Ort öffnet die Karte.",
     "quarantineHint": "Hinweis auf wartende Fotos",
     "quarantineHintHint": "Zeigt am Rahmen, wenn Fotos von unbekannten Absendern auf Freigabe warten.",
     "pixelShift": "Einbrennschutz",
@@ -440,5 +445,11 @@
     "delete": "Löschen",
     "back": "Zurück",
     "error": "Fehler"
+  },
+  "map": {
+    "title": "Aufnahmeort",
+    "close": "Schließen",
+    "offline": "Karte benötigt eine Internetverbindung.",
+    "autoCloseHint": "Schließt automatisch nach 60 Sekunden"
   }
 }

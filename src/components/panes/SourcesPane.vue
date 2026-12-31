@@ -12,6 +12,7 @@ import SourceDialog from '../SourceDialog.vue'
 import { confirmAction } from '@/composables/useConfirm'
 import { useFeedback, type Feedback } from '@/composables/useFeedback'
 import { useConfigStore } from '@/stores/config'
+import * as api from '@/lib/api'
 import { formatBytes } from '@/lib/format'
 import { localeTag } from '@/lib/i18n'
 import type { Source, SyncReport } from '@/lib/types'
@@ -32,6 +33,25 @@ const store = useConfigStore()
 const dialogOpen = ref(false)
 const editing = ref<Source | null>(null)
 const saveError = ref('')
+const rescanBusy = ref(false)
+const rescanNote = ref('')
+
+async function rescanMetadata() {
+  if (rescanBusy.value) return
+  rescanBusy.value = true
+  rescanNote.value = ''
+  try {
+    const count = await api.rescanMetadata()
+    rescanNote.value =
+      count > 0
+        ? t('sources.rescanStarted', { n: count })
+        : t('sources.rescanNone')
+  } catch (e) {
+    rescanNote.value = String(e)
+  } finally {
+    rescanBusy.value = false
+  }
+}
 
 /**
  * Rückmeldung je Quelle (E-62). Erst beim ersten Abgleich angelegt; laufen
@@ -223,6 +243,13 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
         </svg>
         <span>{{ t('sources.add') }}</span>
       </button>
+
+      <div v-if="store.sources.length > 0" class="rescan-row">
+        <button type="button" class="rescan-btn" :disabled="rescanBusy" @click="rescanMetadata">
+          {{ t('sources.rescanMetadata') }}
+        </button>
+        <span v-if="rescanNote" class="rescan-note">{{ rescanNote }}</span>
+      </div>
     </div>
 
     <!-- Fußzeile mit Cache-Auslastung, wie im Entwurf. -->
@@ -294,6 +321,33 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
 .add:active {
   color: var(--ss-accent);
   border-color: var(--ss-accent);
+}
+
+.rescan-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rescan-btn {
+  padding: 8px 14px;
+  border-radius: var(--ss-radius-sm);
+  border: 1px solid var(--ss-border);
+  background: transparent;
+  color: var(--ss-text-muted);
+  font-size: var(--ss-fs-m);
+  cursor: pointer;
+}
+
+.rescan-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rescan-note {
+  font-size: var(--ss-fs-m);
+  color: var(--ss-text-dim);
 }
 
 .cache {

@@ -16,6 +16,7 @@ import { useI18n } from 'vue-i18n'
 import SlideStage from '@/components/SlideStage.vue'
 import ClockOverlay from '@/components/ClockOverlay.vue'
 import CaptionOverlay from '@/components/CaptionOverlay.vue'
+import LocationMapModal from '@/components/LocationMapModal.vue'
 import NightClock from '@/components/NightClock.vue'
 import SsButton from '@/components/SsButton.vue'
 import { useConfigStore } from '@/stores/config'
@@ -27,6 +28,8 @@ import {
 } from '@/composables/useGestures'
 import { usePixelShift } from '@/composables/usePixelShift'
 import * as api from '@/lib/api'
+import { formatLocation } from '@/lib/format'
+import { localeTag } from '@/lib/i18n'
 import { retryUntilResolved } from '@/lib/retry'
 import { EVENTS, isOverlayVisible } from '@/lib/types'
 import { listen } from '@tauri-apps/api/event'
@@ -68,6 +71,9 @@ const showTakenAt = computed(() =>
 const showFolderName = computed(() =>
   isOverlayVisible(cfg.value?.overlays.showFolderName, overlaysRevealed.value),
 )
+const showLocation = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showLocation, overlaysRevealed.value),
+)
 const showSettingsButton = computed(() =>
   isOverlayVisible(cfg.value?.overlays.showSettingsButton, overlaysRevealed.value),
 )
@@ -92,6 +98,28 @@ const videoMuted = ref(true)
 const videoPlaying = computed(
   () => show.playing && !show.suspended && !show.zoomSuspended && active.value,
 )
+
+/** Geöffnetes In-App-OSM-Kartenmodal (E-89). */
+const mapOpen = ref(false)
+const mapLabel = computed(() => {
+  if (!currentEntry.value || !cfg.value) return ''
+  return formatLocation(
+    currentEntry.value.locationCity,
+    currentEntry.value.locationCountry,
+    localeTag(cfg.value.language),
+  )
+})
+
+function openLocationMap() {
+  if (currentEntry.value?.latitude == null || currentEntry.value?.longitude == null) return
+  mapOpen.value = true
+  show.setZoomSuspended(true)
+}
+
+function closeLocationMap() {
+  mapOpen.value = false
+  show.setZoomSuspended(false)
+}
 
 function onVideoEnded() {
   if (videoPlaying.value) void show.next()
@@ -372,7 +400,7 @@ onBeforeUnmount(() => {
     <!-- Verlauf für die Lesbarkeit der Einblendungen. Nur dort, wo etwas
          steht — ein Bild ohne Einblendungen bleibt unangetastet. -->
     <div
-      v-if="cfg && (showClock || showDate || showFileName || showTakenAt || showFolderName)"
+      v-if="cfg && (showClock || showDate || showFileName || showTakenAt || showFolderName || showLocation)"
       class="scrim"
       aria-hidden="true"
     />
@@ -391,10 +419,20 @@ onBeforeUnmount(() => {
         :show-file-name="showFileName"
         :show-taken-at="showTakenAt"
         :show-folder-name="showFolderName"
+        :show-location="showLocation"
         :pixel-shift="cfg.overlays.pixelShift"
         :language="cfg.language"
+        @open-map="openLocationMap"
       />
     </template>
+
+    <LocationMapModal
+      v-if="mapOpen && currentEntry?.latitude != null && currentEntry?.longitude != null"
+      :label="mapLabel"
+      :latitude="currentEntry.latitude"
+      :longitude="currentEntry.longitude"
+      @close="closeLocationMap"
+    />
 
     <!-- Leerer Zustand: Erstinbetriebnahme soll ohne Anleitung gelingen (NF-08). -->
     <div v-if="isEmpty" class="empty">

@@ -70,6 +70,18 @@ pub struct CacheEntry {
     /// EXIF-Aufnahmedatum (FA-03 Sortierung, FA-07 Overlay).
     #[serde(default)]
     pub taken_at: Option<i64>,
+    /// EXIF-GPS-Breitengrad in Dezimalgrad (E-89).
+    #[serde(default)]
+    pub latitude: Option<f64>,
+    /// EXIF-GPS-Längengrad in Dezimalgrad (E-89).
+    #[serde(default)]
+    pub longitude: Option<f64>,
+    /// Offline aufgelöster Ortsname (E-89).
+    #[serde(default)]
+    pub location_city: Option<String>,
+    /// ISO-3166-1-Alpha-2-Ländercode (E-89).
+    #[serde(default)]
+    pub location_country: Option<String>,
     /// Maße der Cache-Ablage nach Skalierung (NF-12).
     pub width: u32,
     pub height: u32,
@@ -357,6 +369,21 @@ impl CacheIndex {
             .collect()
     }
 
+    /// Löscht die Delta-Kriterien aller Bilder ohne Geo-Daten, damit der
+    /// nächste Sync ihre EXIF-Metadaten neu einliest (E-89).
+    pub fn clear_delta_for_missing_geo(&mut self) -> usize {
+        let mut count = 0;
+        for entry in self.entries.values_mut() {
+            if entry.media_kind == MediaKind::Image && entry.latitude.is_none() {
+                entry.etag = None;
+                entry.remote_size = None;
+                entry.remote_mtime = None;
+                count += 1;
+            }
+        }
+        count
+    }
+
     /// Einträge, deren Datei an der Quelle nicht mehr existiert.
     ///
     /// `seen` enthält die beim letzten vollständigen Listing gefundenen Pfade.
@@ -424,6 +451,10 @@ mod tests {
             remote_size: None,
             remote_mtime: None,
             taken_at: None,
+            latitude: None,
+            longitude: None,
+            location_city: None,
+            location_country: None,
             width: 1920,
             height: 1080,
             bytes,

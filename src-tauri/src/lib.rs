@@ -25,6 +25,7 @@ pub mod commands;
 pub mod config;
 pub mod control;
 pub mod decode;
+pub mod geo;
 pub mod mail;
 pub mod maintenance;
 pub mod model;
@@ -200,6 +201,7 @@ pub fn run() {
             commands::list_subfolders,
             commands::list_nextcloud_albums,
             commands::sync_now,
+            commands::rescan_metadata,
             commands::open_smart_home,
         ])
         .setup(|app| {

@@ -45,6 +45,10 @@ pub struct Prepared {
     pub height: u32,
     /// EXIF-Aufnahmedatum als Unix-Zeitstempel, falls vorhanden (FA-03, FA-07).
     pub taken_at: Option<i64>,
+    /// EXIF-GPS-Breitengrad in Dezimalgrad (E-89).
+    pub latitude: Option<f64>,
+    /// EXIF-GPS-Längengrad in Dezimalgrad (E-89).
+    pub longitude: Option<f64>,
 }
 
 // ── Formaterkennung ──────────────────────────────────────────────────────────
@@ -173,16 +177,22 @@ pub struct ExifInfo {
     pub orientation: u32,
     /// DateTimeOriginal als Unix-Zeitstempel.
     pub taken_at: Option<i64>,
+    /// GPS-Breitengrad in Dezimalgrad (E-89).
+    pub latitude: Option<f64>,
+    /// GPS-Längengrad in Dezimalgrad (E-89).
+    pub longitude: Option<f64>,
 }
 
-/// Liest Orientierung und Aufnahmedatum. Fehlendes oder defektes EXIF ist kein
-/// Fehler — dann gelten die Standardwerte.
+/// Liest Orientierung, Aufnahmedatum und GPS-Koordinaten. Fehlendes oder
+/// defektes EXIF ist kein Fehler — dann gelten die Standardwerte.
 pub fn read_exif(bytes: &[u8]) -> ExifInfo {
     let mut cursor = Cursor::new(bytes);
     let Ok(exif) = exif::Reader::new().read_from_container(&mut cursor) else {
         return ExifInfo {
             orientation: 1,
             taken_at: None,
+            latitude: None,
+            longitude: None,
         };
     };
 
@@ -201,9 +211,74 @@ pub fn read_exif(bytes: &[u8]) -> ExifInfo {
         })
         .and_then(|raw| parse_exif_datetime(&String::from_utf8_lossy(&raw)));
 
+    let (latitude, longitude) = read_gps_coords(&exif)
+        .map(|(lat, lon)| (Some(lat), Some(lon)))
+        .unwrap_or((None, None));
+
     ExifInfo {
         orientation,
         taken_at,
+        latitude,
+        longitude,
+    }
+}
+
+/// Liest EXIF-GPS-Koordinaten (DMS + N/S/E/W) als Dezimalgrad (E-89).
+fn read_gps_coords(exif: &exif::Exif) -> Option<(f64, f64)> {
+    let lat_dms = read_dms(exif, exif::Tag::GPSLatitude)?;
+    let lon_dms = read_dms(exif, exif::Tag::GPSLongitude)?;
+    let lat_ref = read_ascii_first(exif, exif::Tag::GPSLatitudeRef);
+    let lon_ref = read_ascii_first(exif, exif::Tag::GPSLongitudeRef);
+
+    let lat = apply_hemisphere(lat_dms, lat_ref.as_deref(), 'S');
+    let lon = apply_hemisphere(lon_dms, lon_ref.as_deref(), 'W');
+    if crate::geo::is_valid_coords(lat, lon) {
+        Some((lat, lon))
+    } else {
+        None
+    }
+}
+
+fn read_dms(exif: &exif::Exif, tag: exif::Tag) -> Option<f64> {
+    let field = exif.get_field(tag, exif::In::PRIMARY)?;
+    let exif::Value::Rational(ref rats) = field.value else {
+        return None;
+    };
+    if rats.len() < 3 {
+        return None;
+    }
+    let d = rats[0].to_f64();
+    let m = rats[1].to_f64();
+    let s = rats[2].to_f64();
+    dms_to_decimal(d, m, s)
+}
+
+fn read_ascii_first(exif: &exif::Exif, tag: exif::Tag) -> Option<String> {
+    let field = exif.get_field(tag, exif::In::PRIMARY)?;
+    match &field.value {
+        exif::Value::Ascii(v) => v
+            .first()
+            .map(|raw| String::from_utf8_lossy(raw).trim().to_string()),
+        _ => None,
+    }
+}
+
+/// Rechnet Grad/Minuten/Sekunden in Dezimalgrad um.
+pub fn dms_to_decimal(deg: f64, min: f64, sec: f64) -> Option<f64> {
+    if !deg.is_finite() || !min.is_finite() || !sec.is_finite() {
+        return None;
+    }
+    Some(deg + min / 60.0 + sec / 3600.0)
+}
+
+fn apply_hemisphere(value: f64, hemisphere: Option<&str>, negative_char: char) -> f64 {
+    let is_neg = hemisphere
+        .and_then(|s| s.chars().next())
+        .is_some_and(|c| c.eq_ignore_ascii_case(&negative_char));
+    if is_neg {
+        -value.abs()
+    } else {
+        value.abs()
     }
 }
 
@@ -357,6 +432,8 @@ pub fn prepare(
         width: tw,
         height: th,
         taken_at: exif.taken_at,
+        latitude: exif.latitude,
+        longitude: exif.longitude,
     })
 }
 

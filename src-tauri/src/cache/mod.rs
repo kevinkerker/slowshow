@@ -464,6 +464,10 @@ impl Cache {
             remote_size,
             remote_mtime,
             taken_at: remote_mtime,
+            latitude: None,
+            longitude: None,
+            location_city: None,
+            location_country: None,
             width: 0,
             height: 0,
             bytes: bytes.len() as u64,
@@ -508,6 +512,11 @@ impl Cache {
         // neuer Fassung -- Absender und Quarantaenestand bleiben gueltig.
         let mail = self.index.get(&id).and_then(|e| e.mail.clone());
 
+        let geo = prepared
+            .latitude
+            .zip(prepared.longitude)
+            .and_then(|(lat, lon)| crate::geo::lookup(lat, lon));
+
         let entry = CacheEntry {
             id,
             source_id: source_id.to_string(),
@@ -519,6 +528,10 @@ impl Cache {
             remote_size,
             remote_mtime,
             taken_at: prepared.taken_at,
+            latitude: prepared.latitude,
+            longitude: prepared.longitude,
+            location_city: geo.as_ref().map(|g| g.city.clone()),
+            location_country: geo.map(|g| g.country_code),
             width: prepared.width,
             height: prepared.height,
             bytes: prepared.bytes.len() as u64,
@@ -544,6 +557,15 @@ impl Cache {
             let _ = std::fs::remove_file(self.thumb_path(id));
             self.dirty = true;
         }
+    }
+
+    /// Setzt Delta-Kriterien für Bilder ohne GPS zurück (E-89).
+    pub fn clear_delta_for_missing_geo(&mut self) -> usize {
+        let n = self.index.clear_delta_for_missing_geo();
+        if n > 0 {
+            self.dirty = true;
+        }
+        n
     }
 
     /// Entfernt alle Bilder einer Quelle — beim Löschen der Quelle.
@@ -672,6 +694,8 @@ mod tests {
             width: 1920,
             height: 1080,
             taken_at: Some(1700),
+            latitude: None,
+            longitude: None,
         }
     }
 
@@ -692,6 +716,8 @@ mod tests {
             width: w,
             height: h,
             taken_at: Some(1700),
+            latitude: None,
+            longitude: None,
         }
     }
 
@@ -1058,6 +1084,8 @@ mod sender_tests {
                     width: 100,
                     height: 100,
                     taken_at: Some(1700),
+                    latitude: None,
+                    longitude: None,
                 },
                 None,
                 None,

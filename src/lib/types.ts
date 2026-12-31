@@ -79,6 +79,8 @@ export interface OverlayConfig {
   showTakenAt: OverlayVisibility
   /** Direkter Elternordner des Fotos, Fallback Quellenname (E-87). */
   showFolderName: OverlayVisibility
+  /** Aufnahmeort aus EXIF-GPS per Offline-Geocoding (E-89). */
+  showLocation?: OverlayVisibility
   /** Einbrennschutz durch periodisches Verschieben (NF-07). */
   pixelShift: boolean
   /** Zahnrad oben rechts — kurzer Weg in die Einstellungen (FA-40). */
@@ -302,6 +304,11 @@ export interface CacheEntry {
   remoteMtime: number | null
   /** EXIF-Aufnahmedatum als Unix-Zeitstempel (FA-07). */
   takenAt: number | null
+  /** EXIF-GPS-Koordinaten & offline aufgelöster Ort (E-89). */
+  latitude?: number | null
+  longitude?: number | null
+  locationCity?: string | null
+  locationCountry?: string | null
   width: number
   height: number
   bytes: number

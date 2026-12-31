@@ -558,6 +558,20 @@ function orderLabel(order: PlayOrder): string {
         </div>
       </SettingRow>
 
+      <SettingRow :label="t('show.showLocation')" :hint="t('show.showLocationHint')">
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: (cfg.overlays.showLocation ?? 'off') === m }"
+            @click="store.patch((d) => (d.overlays.showLocation = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
+      </SettingRow>
+
       <SettingRow :label="t('show.showSettingsButton')" :hint="t('show.showSettingsButtonHint')">
         <div class="ss-segmented">
           <button

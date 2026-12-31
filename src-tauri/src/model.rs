@@ -245,6 +245,9 @@ pub struct OverlayConfig {
     /// Direkter Elternordner des Fotos, bei Root-Fotos Fallback auf Quellenname (E-87).
     #[serde(default)]
     pub show_folder_name: OverlayVisibility,
+    /// Aufnahmeort aus EXIF-GPS per Offline-Geocoding (E-89).
+    #[serde(default)]
+    pub show_location: OverlayVisibility,
     /// Einbrennschutz: Overlays verschieben sich periodisch (NF-07).
     pub pixel_shift: bool,
     /// Zahnrad oben rechts — kurzer Weg in die Einstellungen (FA-40).
@@ -273,6 +276,7 @@ impl Default for OverlayConfig {
             show_file_name: OverlayVisibility::Off,
             show_taken_at: OverlayVisibility::Off,
             show_folder_name: OverlayVisibility::Off,
+            show_location: OverlayVisibility::Off,
             pixel_shift: true,
             show_settings_button: OverlayVisibility::On,
             show_exclude_button: OverlayVisibility::On,

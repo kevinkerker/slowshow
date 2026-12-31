@@ -598,6 +598,8 @@ mod tests {
             width: 1920,
             height: 1080,
             taken_at: None,
+            latitude: None,
+            longitude: None,
         }
     }
 

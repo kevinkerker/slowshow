@@ -16,7 +16,7 @@ Der npm-Teil ist bewusst großzügig: Vite entfernt beim Bündeln einen Teil
 dieser Pakete wieder. Für eine Lizenzübersicht ist zu viel aber besser als zu
 wenig.
 
-**Stand:** 2026-08-30 — 334 Rust-Kisten, 36 npm-Pakete.
+**Stand:** 2026-12-31 — 387 Rust-Kisten, 36 npm-Pakete.
 
 ## Zusammenfassung
 
@@ -25,15 +25,17 @@ wenig.
 | (MIT OR Apache-2.0) | — | 2 |
 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1 | — |
 | 0BSD OR MIT OR Apache-2.0 | 1 | — |
-| Apache-2.0 | 3 | 1 |
+| Apache-2.0 | 4 | 1 |
 | Apache-2.0 / MIT | 1 | — |
 | Apache-2.0 AND ISC | 1 | — |
 | Apache-2.0 AND MIT | 1 | — |
 | Apache-2.0 OR BSL-1.0 | 1 | — |
+| Apache-2.0 OR GPL-2.0-only | 1 | — |
 | Apache-2.0 OR ISC OR MIT | 2 | — |
-| Apache-2.0 OR MIT | 34 | 1 |
+| Apache-2.0 OR MIT | 45 | 1 |
 | Apache-2.0/MIT | 2 | — |
 | BSD-2-Clause | 2 | 1 |
+| BSD-2-Clause OR Apache-2.0 OR MIT | 2 | — |
 | BSD-3-Clause | 3 | 1 |
 | BSD-3-Clause AND MIT | 1 | — |
 | BSD-3-Clause OR Apache-2.0 | 2 | — |
@@ -42,16 +44,17 @@ wenig.
 | CC0-1.0 OR MIT-0 OR Apache-2.0 | 1 | — |
 | CDLA-Permissive-2.0 | 1 | — |
 | ISC | 2 | 1 |
-| MIT | 59 | 28 |
+| MIT | 71 | 28 |
 | MIT AND BSD-3-Clause | 1 | — |
-| MIT OR Apache-2.0 | 156 | 1 |
+| MIT OR Apache-2.0 | 175 | 1 |
 | MIT OR Apache-2.0 OR Zlib | 5 | — |
 | MIT OR Zlib OR Apache-2.0 | 2 | — |
-| MIT/Apache-2.0 | 14 | — |
+| MIT/Apache-2.0 | 18 | — |
 | MPL-2.0 | 5 | — |
 | Unicode-3.0 | 18 | — |
+| Unlicense | 1 | — |
 | Unlicense OR MIT | 6 | — |
-| Unlicense/MIT | 2 | — |
+| Unlicense/MIT | 4 | — |
 | Zlib | 2 | — |
 | Zlib OR Apache-2.0 OR MIT | 2 | — |
 
@@ -104,10 +107,15 @@ sind unverändert.
 | android_logger | 0.15.1 | MIT OR Apache-2.0 |
 | android_system_properties | 0.1.6 | MIT OR Apache-2.0 |
 | anyhow | 1.0.104 | MIT OR Apache-2.0 |
+| async-channel | 1.9.0 | Apache-2.0 OR MIT |
+| async-channel | 2.5.0 | Apache-2.0 OR MIT |
+| async-compression | 0.4.43 | MIT OR Apache-2.0 |
+| async-imap | 0.11.3 | MIT OR Apache-2.0 |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT |
 | axum | 0.8.9 | MIT |
 | axum-core | 0.5.6 | MIT |
+| az | 1.3.0 | MIT/Apache-2.0 |
 | base64 | 0.22.1 | MIT OR Apache-2.0 |
 | bit-set | 0.8.0 | Apache-2.0 OR MIT |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT |
@@ -133,7 +141,11 @@ sind unverändert.
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 |
 | chrono | 0.4.45 | MIT OR Apache-2.0 |
 | cipher | 0.4.4 | MIT OR Apache-2.0 |
+| color_quant | 1.1.0 | MIT |
 | combine | 4.6.8 | MIT |
+| compression-codecs | 0.4.38 | MIT OR Apache-2.0 |
+| compression-core | 0.4.32 | MIT OR Apache-2.0 |
+| concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
 | cookie | 0.18.2 | MIT OR Apache-2.0 |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 |
 | crc32fast | 1.5.1 | MIT OR Apache-2.0 |
@@ -142,6 +154,8 @@ sind unverändert.
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 |
 | cssparser | 0.36.0 | MPL-2.0 |
 | cssparser-macros | 0.6.1 | MPL-2.0 |
+| csv | 1.4.0 | Unlicense/MIT |
+| csv-core | 0.1.13 | Unlicense/MIT |
 | ctor | 0.8.0 | Apache-2.0 OR MIT |
 | ctor-proc-macro | 0.0.7 | Apache-2.0 OR MIT |
 | ctr | 0.9.2 | MIT OR Apache-2.0 |
@@ -158,6 +172,8 @@ sind unverändert.
 | dirs | 6.0.0 | MIT OR Apache-2.0 |
 | dirs-sys | 0.5.0 | MIT OR Apache-2.0 |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 |
+| divrem | 1.0.0 | MIT |
+| doc-comment | 0.3.4 | MIT |
 | dom_query | 0.27.0 | MIT |
 | dpi | 0.1.2 | Apache-2.0 AND MIT |
 | dtoa | 1.0.11 | MIT OR Apache-2.0 |
@@ -166,34 +182,47 @@ sind unverändert.
 | dtor-proc-macro | 0.0.6 | Apache-2.0 OR MIT |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 |
+| either | 1.19.0 | MIT OR Apache-2.0 |
+| elapsed | 0.1.2 | MIT |
 | embed-resource | 3.0.11 | MIT |
 | env_filter | 0.1.4 | MIT OR Apache-2.0 |
 | equivalent | 1.0.2 | Apache-2.0 OR MIT |
 | erased-serde | 0.4.10 | MIT OR Apache-2.0 |
+| event-listener | 2.5.3 | Apache-2.0 OR MIT |
+| event-listener | 5.4.2 | Apache-2.0 OR MIT |
+| event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
+| fax | 0.2.7 | MIT |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
 | fern | 0.7.1 | MIT |
 | find-msvc-tools | 0.1.11 | MIT OR Apache-2.0 |
+| fixed | 1.32.0 | MIT/Apache-2.0 |
 | flate2 | 1.1.10 | MIT OR Apache-2.0 |
 | flume | 0.11.1 | Apache-2.0/MIT |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foldhash | 0.2.0 | Zlib |
 | form_urlencoded | 1.2.2 | MIT OR Apache-2.0 |
+| futures | 0.3.34 | MIT OR Apache-2.0 |
 | futures-channel | 0.3.34 | MIT OR Apache-2.0 |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
+| futures-executor | 0.3.34 | MIT OR Apache-2.0 |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 |
+| generator | 0.8.17 | MIT/Apache-2.0 |
 | generic-array | 0.14.7 | MIT |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 |
 | ghash | 0.5.1 | Apache-2.0 OR MIT |
+| gif | 0.14.2 | MIT OR Apache-2.0 |
 | glob | 0.3.4 | MIT OR Apache-2.0 |
+| half | 2.7.1 | MIT OR Apache-2.0 |
 | hashbrown | 0.12.3 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 |
+| hashify | 0.2.9 | Apache-2.0 OR MIT |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
 | html5ever | 0.38.0 | MIT OR Apache-2.0 |
@@ -219,11 +248,14 @@ sind unverändert.
 | idna_adapter | 1.2.2 | Apache-2.0 OR MIT |
 | image | 0.25.10 | MIT OR Apache-2.0 |
 | image-webp | 0.2.4 | MIT OR Apache-2.0 |
+| imap-proto | 0.16.7 | MIT OR Apache-2.0 |
 | indexmap | 1.9.3 | Apache-2.0 OR MIT |
 | indexmap | 2.14.1 | Apache-2.0 OR MIT |
 | infer | 0.19.0 | MIT |
+| init_with | 1.1.0 | Unlicense |
 | inout | 0.1.4 | MIT OR Apache-2.0 |
 | ipnet | 2.12.1 | MIT OR Apache-2.0 |
+| itertools | 0.13.0 | MIT OR Apache-2.0 |
 | itoa | 1.0.18 | MIT OR Apache-2.0 |
 | jiff | 0.2.35 | Unlicense OR MIT |
 | jiff-core | 0.1.0 | Unlicense OR MIT |
@@ -234,15 +266,19 @@ sind unverändert.
 | json-patch | 3.0.1 | MIT/Apache-2.0 |
 | jsonptr | 0.6.3 | MIT OR Apache-2.0 |
 | kamadak-exif | 0.6.1 | BSD-2-Clause |
+| kiddo | 4.2.1 | MIT OR Apache-2.0 |
+| lazy_static | 1.5.1 | MIT OR Apache-2.0 |
 | libc | 0.2.189 | MIT OR Apache-2.0 |
 | litemap | 0.8.3 | Unicode-3.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | log | 0.4.34 | MIT OR Apache-2.0 |
 | lru-slab | 0.1.2 | MIT OR Apache-2.0 OR Zlib |
+| mail-parser | 0.11.8 | Apache-2.0 OR MIT |
 | markup5ever | 0.38.0 | MIT OR Apache-2.0 |
 | matchit | 0.8.4 | MIT AND BSD-3-Clause |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | mime | 0.3.17 | MIT OR Apache-2.0 |
+| minimal-lexical | 0.2.1 | MIT/Apache-2.0 |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | mio | 1.2.2 | MIT |
@@ -251,6 +287,8 @@ sind unverändert.
 | ndk | 0.9.0 | MIT OR Apache-2.0 |
 | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 |
 | new_debug_unreachable | 1.0.6 | MIT |
+| nom | 7.1.3 | MIT |
+| nu-ansi-term | 0.50.3 | MIT |
 | num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | num_enum_derive | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | num_threads | 0.1.7 | MIT OR Apache-2.0 |
@@ -259,6 +297,8 @@ sind unverändert.
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | opaque-debug | 0.3.1 | MIT OR Apache-2.0 |
 | option-ext | 0.2.0 | MPL-2.0 |
+| ordered-float | 4.6.0 | MIT |
+| parking | 2.2.1 | Apache-2.0 OR MIT |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
@@ -267,7 +307,10 @@ sind unverändert.
 | phf_generator | 0.13.1 | MIT |
 | phf_macros | 0.13.1 | MIT |
 | phf_shared | 0.13.1 | MIT |
+| pin-project | 1.1.13 | Apache-2.0 OR MIT |
+| pin-project-internal | 1.1.13 | Apache-2.0 OR MIT |
 | pin-project-lite | 0.2.17 | Apache-2.0 OR MIT |
+| pin-utils | 0.1.0 | MIT OR Apache-2.0 |
 | plist | 1.10.0 | MIT |
 | png | 0.17.16 | MIT OR Apache-2.0 |
 | png | 0.18.1 | MIT OR Apache-2.0 |
@@ -297,6 +340,7 @@ sind unverändert.
 | regex-syntax | 0.8.11 | MIT OR Apache-2.0 |
 | reqwest | 0.12.28 | MIT OR Apache-2.0 |
 | reqwest | 0.13.4 | MIT OR Apache-2.0 |
+| reverse_geocoder | 4.1.1 | MIT OR Apache-2.0 |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
 | rumqttc | 0.24.0 | Apache-2.0 |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
@@ -313,6 +357,7 @@ sind unverändert.
 | schemars_derive | 0.8.22 | MIT |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 |
 | selectors | 0.36.1 | MPL-2.0 |
+| self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only |
 | semver | 1.0.28 | MIT OR Apache-2.0 |
 | serde | 1.0.229 | MIT OR Apache-2.0 |
 | serde_core | 1.0.229 | MIT OR Apache-2.0 |
@@ -330,14 +375,17 @@ sind unverändert.
 | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 |
 | servo_arc | 0.4.3 | MIT OR Apache-2.0 |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 |
+| sharded-slab | 0.1.7 | MIT |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | simd-adler32 | 0.3.10 | MIT |
 | siphasher | 1.0.3 | MIT/Apache-2.0 |
 | slab | 0.4.12 | MIT |
 | smallvec | 1.15.2 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
+| sorted-vec | 0.8.11 | Apache-2.0 |
 | spin | 0.9.9 | MIT |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
+| stop-token | 0.7.0 | MIT OR Apache-2.0 |
 | string_cache | 0.9.0 | MIT OR Apache-2.0 |
 | string_cache_codegen | 0.6.1 | MIT OR Apache-2.0 |
 | strsim | 0.11.1 | MIT |
@@ -367,6 +415,8 @@ sind unverändert.
 | thiserror | 2.0.20 | MIT OR Apache-2.0 |
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 |
 | thiserror-impl | 2.0.20 | MIT OR Apache-2.0 |
+| thread_local | 1.1.10 | MIT OR Apache-2.0 |
+| tiff | 0.11.3 | MIT |
 | time | 0.3.55 | MIT OR Apache-2.0 |
 | time-core | 0.1.9 | MIT OR Apache-2.0 |
 | time-macros | 0.2.32 | MIT OR Apache-2.0 |
@@ -391,9 +441,12 @@ sind unverändert.
 | tracing | 0.1.44 | MIT |
 | tracing-attributes | 0.1.31 | MIT |
 | tracing-core | 0.1.36 | MIT |
+| tracing-log | 0.2.0 | MIT |
+| tracing-subscriber | 0.3.24 | MIT |
 | try-lock | 0.2.5 | MIT |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
+| ubyte | 0.10.6 | MIT OR Apache-2.0 |
 | unic-char-property | 0.9.0 | MIT/Apache-2.0 |
 | unic-char-range | 0.9.0 | MIT/Apache-2.0 |
 | unic-common | 0.9.0 | MIT/Apache-2.0 |
@@ -411,12 +464,15 @@ sind unverändert.
 | want | 0.3.1 | MIT |
 | web_atoms | 0.2.6 | MIT OR Apache-2.0 |
 | webpki-roots | 1.0.9 | CDLA-Permissive-2.0 |
+| weezl | 0.1.12 | MIT OR Apache-2.0 |
 | winnow | 0.7.15 | MIT |
 | winnow | 1.0.4 | MIT |
 | writeable | 0.6.4 | Unicode-3.0 |
 | wry | 0.55.1 | Apache-2.0 OR MIT |
 | yoke | 0.8.3 | Unicode-3.0 |
 | yoke-derive | 0.8.2 | Unicode-3.0 |
+| zerocopy | 0.8.50 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zerocopy-derive | 0.8.50 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerofrom | 0.1.8 | Unicode-3.0 |
 | zerofrom-derive | 0.1.7 | Unicode-3.0 |
 | zeroize | 1.9.0 | Apache-2.0 OR MIT |

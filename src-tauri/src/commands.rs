@@ -1289,6 +1289,31 @@ pub async fn sync_now(app: AppHandle, source_id: Option<String>) -> Res<Vec<Sync
     run_sync(&app, source_id, false).await
 }
 
+/// Setzt die Delta-Markierungen aller Bilder ohne Geo-Daten zurück und stößt
+/// einen Abgleich an, damit Bestandsfotos EXIF-GPS erhalten (E-89).
+#[tauri::command]
+pub async fn rescan_metadata(app: AppHandle) -> Res<usize> {
+    let count = {
+        let state = app.state::<AppState>();
+        let mut cache = state
+            .cache
+            .lock()
+            .map_err(|_| "Cache-Mutex vergiftet".to_string())?;
+        let n = cache.clear_delta_for_missing_geo();
+        if n > 0 {
+            cache.flush().map_err(|e| e.to_string())?;
+        }
+        n
+    };
+    if count > 0 {
+        let bg = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = run_sync(&bg, None, false).await;
+        });
+    }
+    Ok(count)
+}
+
 /// Führt die Synchronisierung aus (FA-28, E-43).
 ///
 /// `only_due` beschränkt auf Quellen, deren Intervall abgelaufen ist — so
@@ -1602,6 +1627,10 @@ mod tests {
             remote_size: None,
             remote_mtime: None,
             taken_at: None,
+            latitude: None,
+            longitude: None,
+            location_city: None,
+            location_country: None,
             width: 10,
             height: 10,
             bytes: 1,

@@ -30,6 +30,8 @@ image               = { version = "0.25", default-features = false, features = [
     "jpeg", "png", "webp", "bmp", "tiff", "ico", "gif",
 ] }
 kamadak-exif        = "0.6"
+# Offline-Reverse-Geocoding fuer EXIF-GPS ohne externe Server (E-89).
+reverse_geocoder    = "4.1"
 
 # Netzwerkquellen (FA-21, FA-23). rustls + webpki-roots statt native-roots:
 # der Android-Zertifikatsspeicher ist ueber rustls-native-certs nicht zuverlaessig erreichbar.
