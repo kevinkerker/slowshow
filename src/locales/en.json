@@ -234,7 +234,9 @@
     "subfoldersSearchPlaceholder": "Filter folders …",
     "subfoldersNoMatch": "No matching folders.",
     "includeNewSubfolders": "Add new subfolders automatically",
-    "includeNewSubfoldersHint": "Folders added later appear in the slideshow without further action."
+    "includeNewSubfoldersHint": "Folders added later appear in the slideshow without further action.",
+    "includeVideos": "Include videos from this source",
+    "includeVideosHint": "Plays MP4, MOV and WebM muted up to 60 s (within the configured max video size)."
   },
   "show": {
     "title": "Slideshow",

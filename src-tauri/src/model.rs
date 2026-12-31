@@ -865,6 +865,9 @@ pub struct Source {
     /// Neue Unterordner automatisch aufnehmen (E-70). `None` wie oben.
     #[serde(default)]
     pub include_new_subfolders: Option<bool>,
+    /// Videos aus dieser Quelle einbeziehen (E-88). `None` übernimmt die globale Einstellung.
+    #[serde(default)]
+    pub include_videos: Option<bool>,
     /// Mindestauflösung in Pixeln; darunter wird verworfen (FA-29). 0 = aus.
     #[serde(default)]
     pub min_width: u32,
@@ -899,6 +902,11 @@ impl Source {
     pub fn include_new_subfolders(&self) -> bool {
         self.include_new_subfolders
             .unwrap_or(self.subfolders.is_empty())
+    }
+
+    /// Bezieht diese Quelle Videos ein (E-88)? Pro-Quelle-Wert schlägt globalen Standard.
+    pub fn includes_videos(&self, global_default: bool) -> bool {
+        self.include_videos.unwrap_or(global_default)
     }
 
     /// Nur entfernte Quellen holt der Rust-Sync selbst ab; lokale Ordner treibt
@@ -940,6 +948,7 @@ mod tests {
             excluded_subfolders: vec![],
             include_root: None,
             include_new_subfolders: None,
+            include_videos: None,
             min_width: 0,
             min_height: 0,
             sync_interval_minutes: 60,
@@ -1331,5 +1340,20 @@ mod tests {
         c.smart_home.timeout_seconds = 300;
         c.clamp();
         assert_eq!(c.smart_home.timeout_seconds, 300, "Werte in der Spanne bleiben");
+    }
+
+    #[test]
+    fn quelle_video_einstellung_ueberschreibt_globalen_standard_e_88() {
+        let mut s = webdav_source();
+        assert!(!s.includes_videos(false));
+        assert!(s.includes_videos(true));
+
+        s.include_videos = Some(true);
+        assert!(s.includes_videos(false));
+        assert!(s.includes_videos(true));
+
+        s.include_videos = Some(false);
+        assert!(!s.includes_videos(false));
+        assert!(!s.includes_videos(true));
     }
 }

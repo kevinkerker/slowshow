@@ -92,6 +92,7 @@ function needsSyncAfterEdit(before: Source, after: Source, passwordChanged: bool
   }
   if (before.includeRoot !== after.includeRoot) return true
   if (before.includeNewSubfolders !== after.includeNewSubfolders) return true
+  if ((before.includeVideos ?? null) !== (after.includeVideos ?? null)) return true
   if (before.minWidth !== after.minWidth || before.minHeight !== after.minHeight) return true
   return false
 }

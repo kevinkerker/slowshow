@@ -59,6 +59,7 @@ const selection = ref<FolderSelection>(allSelected())
  * Öffnen des Dialogs nicht ändern.
  */
 const hideNomedia = ref(true)
+const includeVideos = ref(false)
 const minWidth = ref(0)
 const minHeight = ref(0)
 const syncIntervalMinutes = ref(360)
@@ -281,6 +282,7 @@ watch(
       safPath.value = ''
       selection.value = allSelected()
       hideNomedia.value = true
+      includeVideos.value = false
       minWidth.value = 0
       minHeight.value = 0
       syncIntervalMinutes.value = 360
@@ -292,6 +294,7 @@ watch(
     name.value = source.name
     selection.value = selectionOf(source)
     hideNomedia.value = false
+    includeVideos.value = source.includeVideos ?? false
     minWidth.value = source.minWidth
     minHeight.value = source.minHeight
     syncIntervalMinutes.value = source.syncIntervalMinutes
@@ -560,6 +563,7 @@ function build(): Source | null {
     excludedSubfolders: sel.exclude,
     includeRoot: sel.includeRoot,
     includeNewSubfolders: sel.includeNew,
+    includeVideos: includeVideos.value,
     minWidth: Math.max(0, Number(minWidth.value) || 0),
     minHeight: Math.max(0, Number(minHeight.value) || 0),
     syncIntervalMinutes: Math.max(5, Number(syncIntervalMinutes.value) || 360),
@@ -934,6 +938,17 @@ function message(e: unknown): string {
                 :model-value="selection.includeNew"
                 :label="t('sourceForm.includeNewSubfolders')"
                 @update:model-value="setIncludeNew"
+              />
+            </SettingRow>
+
+            <SettingRow
+              :label="t('sourceForm.includeVideos')"
+              :hint="t('sourceForm.includeVideosHint')"
+            >
+              <ToggleSwitch
+                :model-value="includeVideos"
+                :label="t('sourceForm.includeVideos')"
+                @update:model-value="(v) => (includeVideos = v)"
               />
             </SettingRow>
           </template>

@@ -1518,7 +1518,7 @@ async fn sync_one_source(
                 &client,
                 &state.cache,
                 cfg,
-                full_cfg.include_videos,
+                source.includes_videos(full_cfg.include_videos),
                 full_cfg.max_video_bytes,
                 &protected,
                 now,

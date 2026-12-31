@@ -206,6 +206,7 @@ mod tests {
             excluded_subfolders: exclude.iter().map(|s| s.to_string()).collect(),
             include_root: root,
             include_new_subfolders: new,
+            include_videos: None,
             min_width: 0,
             min_height: 0,
             sync_interval_minutes: 60,

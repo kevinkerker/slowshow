@@ -1293,6 +1293,7 @@ mod tests {
                     excluded_subfolders: vec![],
                     include_root: None,
                     include_new_subfolders: None,
+                    include_videos: None,
                     min_width: 0,
                     min_height: 0,
                     sync_interval_minutes: 60,

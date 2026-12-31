@@ -239,6 +239,8 @@ export interface Source {
   includeRoot: boolean | null
   /** Neue Unterordner automatisch aufnehmen (E-70). `null` wie oben. */
   includeNewSubfolders: boolean | null
+  /** Videos aus dieser Quelle einbeziehen (E-88). `null`/fehlend = globaler Standard. */
+  includeVideos?: boolean | null
   minWidth: number
   minHeight: number
   syncIntervalMinutes: number

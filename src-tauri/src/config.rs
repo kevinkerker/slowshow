@@ -140,6 +140,7 @@ mod tests {
             excluded_subfolders: vec![],
             include_root: None,
             include_new_subfolders: None,
+            include_videos: None,
             min_width: 1024,
             min_height: 768,
             sync_interval_minutes: 60,

@@ -234,7 +234,9 @@
     "subfoldersSearchPlaceholder": "Ordner filtern …",
     "subfoldersNoMatch": "Kein Ordner gefunden.",
     "includeNewSubfolders": "Neue Unterordner automatisch aufnehmen",
-    "includeNewSubfoldersHint": "Ordner, die später dazukommen, erscheinen ohne Zutun in der Diashow."
+    "includeNewSubfoldersHint": "Ordner, die später dazukommen, erscheinen ohne Zutun in der Diashow.",
+    "includeVideos": "Videos aus dieser Quelle einbeziehen",
+    "includeVideosHint": "MP4, MOV und WebM werden stumm bis 60 s abgespielt (bis zur eingestellten Maximalgröße)."
   },
   "show": {
     "title": "Diashow",
