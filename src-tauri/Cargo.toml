@@ -1,6 +1,6 @@
 [package]
 name = "slowshow"
-version = "1.10.1"
+version = "1.10.2"
 edition = "2021"
 description = "Digitaler Bilderrahmen fuer Android-Tablets"
 license = "Apache-2.0"
