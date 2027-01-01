@@ -137,13 +137,17 @@ jobs:
       - name: Android-Projekt erzeugen
         run: npx tauri android init
 
+      # wry erzeugt generated/RustWebViewClient.kt erst beim ersten Android-Build.
+      - name: RustWebViewClient erzeugen
+        run: npx tauri android build --apk --debug --target aarch64
+
       # Spielt den handgeschriebenen Kotlin-Code ein und prüft ihn.
       # Schlägt fehl, wenn Vollbild, Wakelock oder die Manifest-Einträge fehlen.
       - name: Nativen Code einspielen (FA-01, FA-50, FA-53)
         run: node scripts/patch-android.mjs
 
       - name: Debug-APK bauen
-        run: npx tauri android build --apk --debug
+        run: npx tauri android build --apk --debug --target aarch64 --target armv7
 
       - uses: actions/upload-artifact@v4
         with:
