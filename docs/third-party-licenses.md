@@ -16,13 +16,13 @@ Der npm-Teil ist bewusst großzügig: Vite entfernt beim Bündeln einen Teil
 dieser Pakete wieder. Für eine Lizenzübersicht ist zu viel aber besser als zu
 wenig.
 
-**Stand:** 2027-01-01 — 437 Rust-Kisten, 36 npm-Pakete.
+**Stand:** 2027-01-01 — 437 Rust-Kisten, 61 npm-Pakete.
 
 ## Zusammenfassung
 
 | Lizenz | Rust | npm |
 |---|---|---|
-| (MIT OR Apache-2.0) | — | 2 |
+| (MIT OR Apache-2.0) | — | 3 |
 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1 | — |
 | 0BSD OR MIT OR Apache-2.0 | 1 | — |
 | Apache-2.0 | 8 | 1 |
@@ -35,9 +35,9 @@ wenig.
 | Apache-2.0 OR MIT | 47 | 1 |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 2 | — |
 | Apache-2.0/MIT | 2 | — |
-| BSD-2-Clause | 2 | 1 |
+| BSD-2-Clause | 2 | 3 |
 | BSD-2-Clause OR Apache-2.0 OR MIT | 2 | — |
-| BSD-3-Clause | 3 | 1 |
+| BSD-3-Clause | 3 | 4 |
 | BSD-3-Clause AND MIT | 1 | — |
 | BSD-3-Clause OR Apache-2.0 | 2 | — |
 | BSD-3-Clause OR MIT OR Apache-2.0 | 2 | — |
@@ -45,8 +45,8 @@ wenig.
 | BlueOak-1.0.0 OR MIT OR Apache-2.0 | 1 | — |
 | CC0-1.0 OR MIT-0 OR Apache-2.0 | 1 | — |
 | CDLA-Permissive-2.0 | 1 | — |
-| ISC | 2 | 1 |
-| MIT | 76 | 28 |
+| ISC | 2 | 9 |
+| MIT | 76 | 39 |
 | MIT AND BSD-3-Clause | 1 | — |
 | MIT OR Apache-2.0 | 205 | 1 |
 | MIT OR Apache-2.0 OR Zlib | 5 | — |
@@ -100,6 +100,7 @@ sind unverändert.
 |---|---|---|
 | GeoNames (cities1000 via reverse_geocoder) | CC-BY-4.0 | https://www.geonames.org/ |
 | UltraFace-320 (version-RFB-320.onnx) | MIT | https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB |
+| OpenFreeMap / OpenMapTiles / OpenStreetMap | ODbL-1.0 / CC-BY-4.0 | https://openfreemap.org/ |
 | AndroidX Core / AppCompat / WebKit / Activity | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | Kotlin Standard Library | Apache-2.0 | https://github.com/JetBrains/kotlin |
 
@@ -557,8 +558,18 @@ sind unverändert.
 | @intlify/message-compiler | 10.0.8 | MIT |
 | @intlify/shared | 10.0.8 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
+| @mapbox/jsonlint-lines-primitives | 2.0.3 | MIT |
+| @mapbox/point-geometry | 1.1.0 | ISC |
+| @mapbox/tiny-sdf | 2.3.0 | BSD-2-Clause |
+| @mapbox/unitbezier | 1.0.0 | BSD-2-Clause |
+| @mapbox/vector-tile | 3.0.0 | BSD-3-Clause |
+| @maplibre/geojson-vt | 7.1.1 | ISC |
+| @maplibre/maplibre-gl-style-spec | 27.7.0 | ISC |
+| @maplibre/mlt | 1.6.1 | (MIT OR Apache-2.0) |
+| @maplibre/vt-pbf | 4.3.5 | MIT |
 | @tauri-apps/api | 2.11.1 | Apache-2.0 OR MIT |
 | @tauri-apps/plugin-dialog | 2.7.2 | MIT OR Apache-2.0 |
+| @types/geojson | 7946.0.16 | MIT |
 | @vue/compiler-core | 3.5.42 | MIT |
 | @vue/compiler-dom | 3.5.42 | MIT |
 | @vue/compiler-sfc | 3.5.42 | MIT |
@@ -569,19 +580,34 @@ sind unverändert.
 | @vue/runtime-dom | 3.5.42 | MIT |
 | @vue/server-renderer | 3.5.42 | MIT |
 | @vue/shared | 3.5.42 | MIT |
+| bidi-js | 1.1.0 | MIT |
 | create-web-stream | 1.1.3 | (MIT OR Apache-2.0) |
 | csstype | 3.2.3 | MIT |
+| earcut | 3.3.0 | ISC |
 | entities | 7.0.1 | BSD-2-Clause |
 | estree-walker | 2.0.2 | MIT |
+| gl-matrix | 3.4.4 | MIT |
+| json-stringify-pretty-compact | 4.0.0 | MIT |
+| kdbush | 4.1.0 | ISC |
 | magic-string | 0.30.21 | MIT |
+| maplibre-gl | 6.23.1 | BSD-3-Clause |
+| minimist | 1.2.8 | MIT |
+| murmurhash-js | 1.0.0 | MIT |
 | nanoid | 3.3.18 | MIT |
+| pbf | 5.2.1 | BSD-3-Clause |
 | picocolors | 1.1.1 | ISC |
 | pinia | 2.3.1 | MIT |
 | postcss | 8.5.26 | MIT |
+| potpack | 2.1.0 | ISC |
+| protocol-buffers-schema | 3.6.1 | MIT |
+| quickselect | 3.0.0 | ISC |
+| require-from-string | 2.0.2 | MIT |
 | source-map-js | 1.2.1 | BSD-3-Clause |
 | tauri-plugin-android-fs-api | 28.4.0 | (MIT OR Apache-2.0) |
+| tinyqueue | 3.0.0 | ISC |
 | typescript | 5.9.3 | Apache-2.0 |
 | vue | 3.5.42 | MIT |
 | vue-demi | 0.14.10 | MIT |
 | vue-i18n | 10.0.8 | MIT |
 | vue-router | 4.6.4 | MIT |
+| zustand | 5.1.1 | MIT |

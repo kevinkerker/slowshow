@@ -48,6 +48,12 @@ const DATA_AND_MODELS = [
     source: 'https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB',
     note: 'Offline-Gesichtserkennung für Smart Crop (E-92)',
   },
+  {
+    name: 'OpenFreeMap / OpenMapTiles / OpenStreetMap',
+    license: 'ODbL-1.0 / CC-BY-4.0',
+    source: 'https://openfreemap.org/',
+    note: 'Vektorkarten für das In-App-Ortsmodal (E-100)',
+  },
 ]
 
 const FONTS = [

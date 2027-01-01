@@ -492,8 +492,10 @@
   "map": {
     "title": "Aufnahmeort",
     "close": "Schließen",
+    "offline": "Karte benötigt eine Internetverbindung.",
     "openInApp": "In Karten-App öffnen",
     "noApp": "Keine Karten-App auf diesem Gerät gefunden.",
+    "mapCredit": "OpenFreeMap © OpenMapTiles · © OpenStreetMap · © GeoNames",
     "geonamesCredit": "Ortsdaten © GeoNames (CC BY 4.0)",
     "autoCloseHint": "Schließt automatisch nach 60 Sekunden"
   },

@@ -492,8 +492,10 @@
   "map": {
     "title": "Location",
     "close": "Close",
+    "offline": "Map requires an internet connection.",
     "openInApp": "Open in Maps",
     "noApp": "No maps app found on this device.",
+    "mapCredit": "OpenFreeMap © OpenMapTiles · © OpenStreetMap · © GeoNames",
     "geonamesCredit": "Place data © GeoNames (CC BY 4.0)",
     "autoCloseHint": "Closes automatically after 60 seconds"
   },
