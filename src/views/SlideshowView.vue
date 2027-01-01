@@ -260,18 +260,63 @@ function openLocationMap(entry?: CacheEntry) {
   const target = entry ?? currentEntry.value
   if (!target || target.latitude == null || target.longitude == null) return
   mapEntry.value = target
-  show.setZoomSuspended(true)
+  syncZoomSuspended()
 }
 
 function closeLocationMap() {
   mapEntry.value = null
-  if (momentPreviewIndex.value === null) show.setZoomSuspended(false)
+  syncZoomSuspended()
+  if (momentOpen.value) resetMomentTimer()
 }
 
-/** Moment-Streifen & Großvorschau (E-91, E-95): Nachbarbilder im eingestellten Zeitfenster. */
+/** Moment-Streifen & Großvorschau (E-91, E-95, E-97): Nachbarbilder im eingestellten Zeitfenster. */
+const MOMENT_STRIP_IDLE_MS = 60_000
 const momentPhotos = ref<CacheEntry[]>([])
 const momentOpen = ref(false)
 const momentPreviewIndex = ref<number | null>(null)
+let momentTimer: ReturnType<typeof setTimeout> | null = null
+
+const stageTransform = ref<StageTransform>({ ...IDENTITY_TRANSFORM })
+
+function syncZoomSuspended() {
+  show.setZoomSuspended(
+    stageTransform.value.scale > 1.001 ||
+      mapEntry.value !== null ||
+      momentPreviewIndex.value !== null ||
+      momentOpen.value,
+  )
+}
+
+function clearMomentTimer() {
+  if (momentTimer) {
+    clearTimeout(momentTimer)
+    momentTimer = null
+  }
+}
+
+function resetMomentTimer() {
+  clearMomentTimer()
+  if (!momentOpen.value) return
+  momentTimer = setTimeout(() => {
+    if (momentPreviewIndex.value !== null || mapEntry.value !== null) {
+      resetMomentTimer()
+      return
+    }
+    closeMomentStrip()
+  }, MOMENT_STRIP_IDLE_MS)
+}
+
+function closeMomentStrip() {
+  momentOpen.value = false
+  clearMomentTimer()
+  syncZoomSuspended()
+  revealOverlays()
+}
+
+function onMomentStripInteract() {
+  resetMomentTimer()
+  revealOverlays()
+}
 
 const sourceNames = computed<Record<string, string>>(() => {
   const out: Record<string, string> = {}
@@ -282,6 +327,8 @@ const sourceNames = computed<Record<string, string>>(() => {
 async function loadMomentPhotos(id: string | undefined) {
   momentOpen.value = false
   momentPreviewIndex.value = null
+  clearMomentTimer()
+  syncZoomSuspended()
   if (!id) {
     momentPhotos.value = []
     return
@@ -308,20 +355,28 @@ watch(
 
 function toggleMomentStrip() {
   if (momentPhotos.value.length === 0) return
-  momentOpen.value = !momentOpen.value
+  if (momentOpen.value) {
+    closeMomentStrip()
+    return
+  }
+  momentOpen.value = true
+  syncZoomSuspended()
+  resetMomentTimer()
   revealOverlays()
 }
 
 function openMomentPreview(entry: CacheEntry) {
   const idx = momentPhotos.value.findIndex((p) => p.id === entry.id)
   momentPreviewIndex.value = idx >= 0 ? idx : 0
-  show.setZoomSuspended(true)
+  clearMomentTimer()
+  syncZoomSuspended()
   revealOverlays()
 }
 
 function closeMomentPreview() {
   momentPreviewIndex.value = null
-  if (!mapEntry.value) show.setZoomSuspended(false)
+  syncZoomSuspended()
+  if (momentOpen.value) resetMomentTimer()
   revealOverlays()
 }
 
@@ -351,6 +406,7 @@ async function excludeMomentPhoto(entry: CacheEntry) {
     flash(t('slideshow.excluded'))
     if (momentPhotos.value.length === 0) {
       momentOpen.value = false
+      clearMomentTimer()
       closeMomentPreview()
     }
   } catch (e) {
@@ -446,7 +502,6 @@ function whenReady(action: () => void) {
   }
 }
 
-const stageTransform = ref<StageTransform>({ ...IDENTITY_TRANSFORM })
 let brightnessBase = 80
 let brightnessCurrent = 80
 
@@ -454,10 +509,15 @@ const gestures = createGestureRecognizer({
   onSwipeLeft: whenReady(() => void show.next()),
   onSwipeRight: whenReady(() => void show.prev()),
 
-  // Tippzonen (E-91): Sind „Bei Tipp“-Overlays aktiv, öffnet der 1. Tipp links/rechts
-  // erst die Info-Pane; erst ein 2. Tipp bei offener Info-Pane blättert. Wischen
-  // blättert weiterhin sofort.
+  // Tippzonen (E-91, E-97): Ist die Moment-Leiste offen, schließt ein Tipp aufs
+  // Foto zuerst die Leiste. Sind „Bei Tipp“-Overlays aktiv, öffnet der 1. Tipp
+  // links/rechts erst die Info-Pane; erst ein 2. Tipp blättert. Wischen blättert
+  // weiterhin sofort.
   onTapRight: whenReady(() => {
+    if (momentOpen.value) {
+      closeMomentStrip()
+      return
+    }
     if (hasOnTapOverlays.value && !overlaysWereOpenAtDown) {
       revealOverlays()
       return
@@ -466,6 +526,10 @@ const gestures = createGestureRecognizer({
     void show.next()
   }),
   onTapLeft: whenReady(() => {
+    if (momentOpen.value) {
+      closeMomentStrip()
+      return
+    }
     if (hasOnTapOverlays.value && !overlaysWereOpenAtDown) {
       revealOverlays()
       return
@@ -474,6 +538,10 @@ const gestures = createGestureRecognizer({
     void show.prev()
   }),
   onTapCenter: whenReady(async () => {
+    if (momentOpen.value) {
+      closeMomentStrip()
+      return
+    }
     // FA-46, E-73, E-79: Ist eine Smart-Home-Oberfläche eingetragen, öffnet die
     // Mitte sie statt zu pausieren — auch im Nachtmodus (mit temporärer
     // Tageshelligkeit). Auf dem Desktop bleibt es die Pause.
@@ -516,7 +584,7 @@ const gestures = createGestureRecognizer({
   canZoom: () => show.hasImages && active.value,
   onTransform: (tr) => {
     stageTransform.value = tr
-    show.setZoomSuspended(tr.scale > 1.001)
+    syncZoomSuspended()
   },
 })
 
@@ -637,6 +705,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   gestures.resetZoom()
+  clearMomentTimer()
   show.setZoomSuspended(false)
   unlistenSync?.()
   show.dispose()
@@ -721,8 +790,8 @@ onBeforeUnmount(() => {
         :current-id="currentEntry?.id ?? null"
         :revisions="revisions"
         @preview="openMomentPreview"
-        @close="momentOpen = false"
-        @interact="revealOverlays"
+        @close="closeMomentStrip"
+        @interact="onMomentStripInteract"
       />
     </Transition>
 
