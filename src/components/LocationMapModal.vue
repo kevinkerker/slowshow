@@ -61,12 +61,14 @@ async function initMap() {
   if (!el || disposed) return
 
   try {
-    const [maplibregl] = await Promise.all([
+    const [maplibregl, workerMod] = await Promise.all([
       import('maplibre-gl'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
       import('maplibre-gl/dist/maplibre-gl.css'),
     ])
     if (disposed || !mapContainer.value) return
 
+    maplibregl.setWorkerUrl(workerMod.default)
     const map = new maplibregl.Map({
       container: el,
       style: OPENFREEMAP_STYLE,
