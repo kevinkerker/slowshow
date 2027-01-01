@@ -344,6 +344,7 @@ function idsOf(slide: Slide | null): string[] {
                   {
                     'over-backdrop': useBlurredBackdrop(layer, index, id),
                     'ken-burns': props.kenBurns && !zoomed,
+                    'ken-burns-paused': props.playing === false,
                   },
                 ]"
                 :style="focalStyle(id)"
@@ -474,6 +475,10 @@ function idsOf(slide: Slide | null): string[] {
 .photo.ken-burns {
   animation: ken-burns 40s ease-out forwards;
   transform-origin: center center;
+}
+
+.photo.ken-burns-paused {
+  animation-play-state: paused;
 }
 
 @keyframes ken-burns {

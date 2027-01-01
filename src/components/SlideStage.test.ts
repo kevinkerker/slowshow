@@ -170,4 +170,24 @@ describe('SlideStage — Livebild (E-67)', () => {
     const events = w.emitted('videoTime') ?? []
     expect(events[events.length - 1]).toEqual([0, 34])
   })
+
+  it('pausiert Ken Burns wenn playing false ist', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'kb1' } as Slide,
+        fitMode: 'cover',
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: true,
+        playing: false,
+      },
+    })
+    await w.vm.$nextTick()
+    const img = w.get('.layer.visible img.photo')
+    expect(img.classes()).toContain('ken-burns')
+    expect(img.classes()).toContain('ken-burns-paused')
+
+    await w.setProps({ playing: true })
+    expect(img.classes()).not.toContain('ken-burns-paused')
+  })
 })

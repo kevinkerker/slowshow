@@ -19,6 +19,7 @@
     "emptyHint": "Fügen Sie eine Quelle hinzu, um die Diashow zu starten.",
     "addSource": "Quelle hinzufügen",
     "paused": "Pausiert",
+    "resume": "Diashow fortsetzen",
     "waiting": "{n} Foto wartet auf Freigabe | {n} Fotos warten auf Freigabe",
     "loading": "Bilder werden vorbereitet …",
     "excludeImage": "Dieses Bild nicht mehr zeigen",

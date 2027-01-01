@@ -203,10 +203,13 @@ const VIDEO_MAX_SECONDS = 60
 const slideStageRef = ref<InstanceType<typeof SlideStage> | null>(null)
 const currentIsVideo = computed(() => currentEntry.value?.mediaKind === 'video')
 const videoMuted = ref(true)
+/** Lokale Pause nur für das laufende Video (wird beim Bildwechsel zurückgesetzt, E-96). */
+const videoPaused = ref(false)
 const videoCurrentTime = ref(0)
 const videoDuration = ref(0)
+const videoEffectivePlaying = computed(() => show.playing && !videoPaused.value)
 const videoPlaying = computed(
-  () => show.playing && !show.suspended && !show.zoomSuspended && active.value,
+  () => show.playing && !videoPaused.value && !show.suspended && !show.zoomSuspended && active.value,
 )
 /** Kompakte Video-Steuerung oben mittig (E-96): bei Tipp oder dauerhaft bei Pause. */
 const showVideoControls = computed(
@@ -215,7 +218,7 @@ const showVideoControls = computed(
     active.value &&
     show.hasImages &&
     momentPreviewIndex.value === null &&
-    (overlaysRevealed.value || !show.playing),
+    (overlaysRevealed.value || videoPaused.value || !show.playing),
 )
 const videoTimeText = computed(() =>
   videoDuration.value > 0
@@ -229,12 +232,20 @@ function onVideoTime(current: number, duration: number) {
 }
 
 async function toggleVideoPlay() {
-  await show.togglePlaying()
+  if (!show.playing) {
+    videoPaused.value = false
+    await show.togglePlaying()
+  } else {
+    videoPaused.value = !videoPaused.value
+  }
+  syncZoomSuspended()
   revealOverlays()
 }
 
 async function replayVideo() {
+  videoPaused.value = false
   if (!show.playing) await show.togglePlaying()
+  syncZoomSuspended()
   slideStageRef.value?.replayVideo()
   show.restartTimer()
   revealOverlays()
@@ -243,6 +254,10 @@ async function replayVideo() {
 function toggleVideoMute() {
   videoMuted.value = !videoMuted.value
   revealOverlays()
+}
+
+async function resumeSlideshow() {
+  if (!show.playing) await show.togglePlaying()
 }
 
 /** Geöffnetes In-App-OSM-Kartenmodal (E-89, E-95). */
@@ -283,7 +298,8 @@ function syncZoomSuspended() {
     stageTransform.value.scale > 1.001 ||
       mapEntry.value !== null ||
       momentPreviewIndex.value !== null ||
-      momentOpen.value,
+      momentOpen.value ||
+      videoPaused.value,
   )
 }
 
@@ -588,15 +604,17 @@ const gestures = createGestureRecognizer({
   },
 })
 
-// Bei Bildwechsel (z. B. über Home Assistant) Zoom sofort zurücksetzen (E-84)
-// und Videoton wieder auf stumm stellen (E-88).
+// Bei Bildwechsel (z. B. über Home Assistant) Zoom sofort zurücksetzen (E-84),
+// Videoton wieder auf stumm stellen (E-88) und lokale Video-Pause lösen (E-96).
 watch(
   () => show.slide,
   () => {
     gestures.resetZoom()
     videoMuted.value = true
+    videoPaused.value = false
     videoCurrentTime.value = 0
     videoDuration.value = 0
+    syncZoomSuspended()
   },
 )
 
@@ -834,19 +852,19 @@ onBeforeUnmount(() => {
         <div
           v-if="showVideoControls"
           class="video-controls"
-          :class="{ 'is-paused': !show.playing }"
+          :class="{ 'is-paused': !videoEffectivePlaying }"
           role="group"
           :aria-label="t('slideshow.videoControls')"
           @pointerdown.stop
         >
           <button
             class="video-ctrl-btn"
-            :class="{ accent: !show.playing }"
-            :aria-label="show.playing ? t('slideshow.pauseVideo') : t('slideshow.playVideo')"
-            :title="show.playing ? t('slideshow.pauseVideo') : t('slideshow.playVideo')"
+            :class="{ accent: !videoEffectivePlaying }"
+            :aria-label="videoEffectivePlaying ? t('slideshow.pauseVideo') : t('slideshow.playVideo')"
+            :title="videoEffectivePlaying ? t('slideshow.pauseVideo') : t('slideshow.playVideo')"
             @click.stop="toggleVideoPlay"
           >
-            <svg v-if="show.playing" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg v-if="videoEffectivePlaying" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <rect x="6" y="4" width="4" height="16" rx="1.2" />
               <rect x="14" y="4" width="4" height="16" rx="1.2" />
             </svg>
@@ -889,13 +907,23 @@ onBeforeUnmount(() => {
       </Transition>
 
       <Transition name="fade">
-        <div v-if="paused && !currentIsVideo" class="paused" :style="{ transform: pausedShift }" role="status">
+        <button
+          v-if="paused && !currentIsVideo"
+          type="button"
+          class="paused"
+          :style="{ transform: pausedShift }"
+          :aria-label="t('slideshow.resume')"
+          :title="t('slideshow.resume')"
+          @pointerdown.stop
+          @pointerup.stop
+          @click.stop="resumeSlideshow"
+        >
           <svg width="13" height="15" viewBox="0 0 12 14" aria-hidden="true">
             <rect x="0" y="0" width="4" height="14" rx="1.4" fill="currentColor" />
             <rect x="8" y="0" width="4" height="14" rx="1.4" fill="currentColor" />
           </svg>
           {{ t('slideshow.paused') }}
-        </div>
+        </button>
       </Transition>
       <Transition name="fade">
         <button
@@ -1094,6 +1122,8 @@ onBeforeUnmount(() => {
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
+  pointer-events: auto;
+  cursor: pointer;
   /* Wie bei den übrigen Einblendungen: langsam genug, um nicht als Bewegung
      wahrgenommen zu werden (NF-07). */
   transition: transform 4s ease-in-out;

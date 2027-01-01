@@ -19,6 +19,7 @@
     "emptyHint": "Add a source to start the slideshow.",
     "addSource": "Add source",
     "paused": "Paused",
+    "resume": "Resume slideshow",
     "waiting": "{n} photo waiting for approval | {n} photos waiting for approval",
     "loading": "Preparing photos …",
     "excludeImage": "Stop showing this photo",
