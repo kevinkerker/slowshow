@@ -14,6 +14,7 @@ import type { CacheEntry } from '@/lib/types'
 defineProps<{
   photos: CacheEntry[]
   currentId: string | null
+  revisions?: Record<string, number>
 }>()
 
 const emit = defineEmits<{
@@ -63,7 +64,7 @@ function timeLabel(takenAt: number | null): string {
         :class="{ current: photo.id === currentId }"
         @click="emit('preview', photo)"
       >
-        <img :src="thumbUrl(photo.id)" :alt="photo.fileName" loading="lazy" draggable="false" />
+        <img :src="thumbUrl(photo.id, revisions?.[photo.id])" :alt="photo.fileName" loading="lazy" draggable="false" />
         <span v-if="timeLabel(photo.takenAt)" class="thumb-time">
           {{ timeLabel(photo.takenAt) }}
         </span>

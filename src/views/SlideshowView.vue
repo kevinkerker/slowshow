@@ -55,7 +55,7 @@ function revealOverlays() {
   overlaysRevealed.value = true
   if (revealTimer) clearTimeout(revealTimer)
   revealTimer = setTimeout(() => {
-    if (momentOpen.value || momentPreview.value) {
+    if (momentOpen.value || momentPreviewIndex.value !== null) {
       revealOverlays()
       return
     }
@@ -163,11 +163,19 @@ const dimensions = computed<Record<string, { width: number; height: number }>>((
 const rotateRevs = ref<Record<string, number>>({})
 const rotating = ref(false)
 
-/** Cache-Busting-Revisionen je sichtbarer Bild-ID (E-94). */
+/** Cache-Busting-Revisionen je sichtbarer Bild-ID und Moment-Foto (E-94, E-95). */
 const revisions = computed<Record<string, number>>(() => {
   const out: Record<string, number> = {}
-  for (const id of show.currentIds) {
-    const deg = show.info[id]?.rotationDeg ?? 0
+  const ids = new Set<string>([
+    ...show.currentIds,
+    ...momentPhotos.value.map((p) => p.id),
+    ...Object.keys(rotateRevs.value),
+  ])
+  for (const id of ids) {
+    const deg =
+      show.info[id]?.rotationDeg ??
+      momentPhotos.value.find((p) => p.id === id)?.rotationDeg ??
+      0
     const local = rotateRevs.value[id] ?? 0
     const rev = local > 0 ? local * 1000 + deg : deg
     if (rev > 0) out[id] = rev
@@ -198,36 +206,43 @@ const videoPlaying = computed(
   () => show.playing && !show.suspended && !show.zoomSuspended && active.value,
 )
 
-/** Geöffnetes In-App-OSM-Kartenmodal (E-89). */
-const mapOpen = ref(false)
+/** Geöffnetes In-App-OSM-Kartenmodal (E-89, E-95). */
+const mapEntry = ref<CacheEntry | null>(null)
 const mapLabel = computed(() => {
-  if (!currentEntry.value || !cfg.value) return ''
+  if (!mapEntry.value || !cfg.value) return ''
   return formatLocation(
-    currentEntry.value.locationCity,
-    currentEntry.value.locationCountry,
+    mapEntry.value.locationCity,
+    mapEntry.value.locationCountry,
     localeTag(cfg.value.language),
   )
 })
 
-function openLocationMap() {
-  if (currentEntry.value?.latitude == null || currentEntry.value?.longitude == null) return
-  mapOpen.value = true
+function openLocationMap(entry?: CacheEntry) {
+  const target = entry ?? currentEntry.value
+  if (!target || target.latitude == null || target.longitude == null) return
+  mapEntry.value = target
   show.setZoomSuspended(true)
 }
 
 function closeLocationMap() {
-  mapOpen.value = false
-  show.setZoomSuspended(false)
+  mapEntry.value = null
+  if (momentPreviewIndex.value === null) show.setZoomSuspended(false)
 }
 
-/** Moment-Streifen (E-91): Nachbarbilder im eingestellten Zeitfenster. */
+/** Moment-Streifen & Großvorschau (E-91, E-95): Nachbarbilder im eingestellten Zeitfenster. */
 const momentPhotos = ref<CacheEntry[]>([])
 const momentOpen = ref(false)
-const momentPreview = ref<CacheEntry | null>(null)
+const momentPreviewIndex = ref<number | null>(null)
+
+const sourceNames = computed<Record<string, string>>(() => {
+  const out: Record<string, string> = {}
+  for (const s of config.sources) out[s.id] = s.name
+  return out
+})
 
 async function loadMomentPhotos(id: string | undefined) {
   momentOpen.value = false
-  momentPreview.value = null
+  momentPreviewIndex.value = null
   if (!id) {
     momentPhotos.value = []
     return
@@ -259,15 +274,49 @@ function toggleMomentStrip() {
 }
 
 function openMomentPreview(entry: CacheEntry) {
-  momentPreview.value = entry
+  const idx = momentPhotos.value.findIndex((p) => p.id === entry.id)
+  momentPreviewIndex.value = idx >= 0 ? idx : 0
   show.setZoomSuspended(true)
   revealOverlays()
 }
 
 function closeMomentPreview() {
-  momentPreview.value = null
-  show.setZoomSuspended(false)
+  momentPreviewIndex.value = null
+  if (!mapEntry.value) show.setZoomSuspended(false)
   revealOverlays()
+}
+
+async function rotateMomentPhoto(entry: CacheEntry) {
+  if (entry.mediaKind === 'video' || rotating.value) return
+  rotating.value = true
+  try {
+    const updated = await api.rotateImage(entry.id)
+    momentPhotos.value = momentPhotos.value.map((p) => (p.id === entry.id ? updated : p))
+    show.info[entry.id] = updated
+    rotateRevs.value = {
+      ...rotateRevs.value,
+      [entry.id]: (rotateRevs.value[entry.id] ?? 0) + 1,
+    }
+    flash(t('slideshow.rotated'))
+  } catch (e) {
+    console.error('Foto drehen fehlgeschlagen', e)
+  } finally {
+    rotating.value = false
+  }
+}
+
+async function excludeMomentPhoto(entry: CacheEntry) {
+  try {
+    await api.excludeImage(entry.id)
+    momentPhotos.value = momentPhotos.value.filter((p) => p.id !== entry.id)
+    flash(t('slideshow.excluded'))
+    if (momentPhotos.value.length === 0) {
+      momentOpen.value = false
+      closeMomentPreview()
+    }
+  } catch (e) {
+    console.error('Foto ausblenden fehlgeschlagen', e)
+  }
 }
 
 function onVideoEnded() {
@@ -615,10 +664,10 @@ onBeforeUnmount(() => {
     </template>
 
     <LocationMapModal
-      v-if="mapOpen && currentEntry?.latitude != null && currentEntry?.longitude != null"
+      v-if="mapEntry && mapEntry.latitude != null && mapEntry.longitude != null"
       :label="mapLabel"
-      :latitude="currentEntry.latitude"
-      :longitude="currentEntry.longitude"
+      :latitude="mapEntry.latitude"
+      :longitude="mapEntry.longitude"
       @close="closeLocationMap"
     />
 
@@ -627,6 +676,7 @@ onBeforeUnmount(() => {
         v-if="momentOpen && momentPhotos.length > 0 && active"
         :photos="momentPhotos"
         :current-id="currentEntry?.id ?? null"
+        :revisions="revisions"
         @preview="openMomentPreview"
         @close="momentOpen = false"
         @interact="revealOverlays"
@@ -634,10 +684,16 @@ onBeforeUnmount(() => {
     </Transition>
 
     <MomentPreviewModal
-      v-if="momentPreview && cfg"
-      :entry="momentPreview"
+      v-if="momentPreviewIndex !== null && momentPhotos.length > 0 && cfg"
+      :photos="momentPhotos"
+      :initial-index="momentPreviewIndex"
+      :source-names="sourceNames"
+      :revisions="revisions"
       :language="cfg.language"
       @close="closeMomentPreview"
+      @open-map="openLocationMap"
+      @rotate="rotateMomentPhoto"
+      @exclude="excludeMomentPhoto"
     />
 
     <!-- Leerer Zustand: Erstinbetriebnahme soll ohne Anleitung gelingen (NF-08). -->
@@ -684,9 +740,13 @@ onBeforeUnmount(() => {
       </Transition>
 
       <Transition name="fade">
-        <div v-if="toast" class="toast">{{ toast }}</div>
+        <div v-if="toast && momentPreviewIndex === null" class="toast">{{ toast }}</div>
       </Transition>
     </div>
+
+    <Transition name="fade">
+      <div v-if="toast && momentPreviewIndex !== null" class="toast modal-toast">{{ toast }}</div>
+    </Transition>
 
     <!-- Schaltflächen oben rechts. Beide einzeln abschaltbar wie Uhr und
          Datum (FA-07), beide im Entwurf nicht vorgesehen — wer den Rahmen
@@ -918,6 +978,15 @@ onBeforeUnmount(() => {
   color: var(--ss-text-body);
   font-size: var(--ss-fs-m);
   letter-spacing: 0.04em;
+}
+
+.modal-toast {
+  position: fixed;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  pointer-events: none;
 }
 
 .corner-button {

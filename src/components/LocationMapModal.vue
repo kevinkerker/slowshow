@@ -37,21 +37,24 @@ function onOnlineChange() {
 }
 
 function onKeyDown(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close')
+  if (e.key === 'Escape') {
+    e.stopImmediatePropagation()
+    emit('close')
+  }
 }
 
 onMounted(() => {
   resetAutoClose()
   window.addEventListener('online', onOnlineChange)
   window.addEventListener('offline', onOnlineChange)
-  window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('keydown', onKeyDown, true)
 })
 
 onUnmounted(() => {
   if (closeTimer) clearTimeout(closeTimer)
   window.removeEventListener('online', onOnlineChange)
   window.removeEventListener('offline', onOnlineChange)
-  window.removeEventListener('keydown', onKeyDown)
+  window.removeEventListener('keydown', onKeyDown, true)
 })
 </script>
 
@@ -110,7 +113,7 @@ onUnmounted(() => {
 .map-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 55;
   display: flex;
   align-items: center;
   justify-content: center;

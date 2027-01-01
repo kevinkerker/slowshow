@@ -546,6 +546,11 @@
   },
   "moment": {
     "stripTitle": "From the same moment",
-    "openStrip": "Show photos from the same moment"
+    "openStrip": "Show photos from the same moment",
+    "prev": "Previous photo",
+    "next": "Next photo",
+    "counter": "{current} / {total}",
+    "filmstrip": "Photos in this moment",
+    "openMap": "Show location on map"
   }
 }

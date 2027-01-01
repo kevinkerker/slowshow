@@ -546,6 +546,11 @@
   },
   "moment": {
     "stripTitle": "Aus demselben Moment",
-    "openStrip": "Bilder aus demselben Moment anzeigen"
+    "openStrip": "Bilder aus demselben Moment anzeigen",
+    "prev": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "counter": "{current} / {total}",
+    "filmstrip": "Bilder im Moment",
+    "openMap": "Aufnahmeort auf Karte zeigen"
   }
 }

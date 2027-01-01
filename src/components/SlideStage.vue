@@ -112,11 +112,13 @@ interface Layer {
   slide: Slide | null
   /** Wechselt bei jedem Belegen — setzt die Ken-Burns-Animation neu an. */
   generation: number
+  /** Merkt sich pro Ebene, ob sie ein Video zeigt, damit beim Ausblenden kein <img>-Fallback erscheint (E-88). */
+  isVideo: boolean
 }
 
 const layers = ref<[Layer, Layer]>([
-  { slide: null, generation: 0 },
-  { slide: null, generation: 0 },
+  { slide: null, generation: 0, isVideo: false },
+  { slide: null, generation: 0, isVideo: false },
 ])
 const front = ref(0)
 let generation = 0
@@ -173,7 +175,7 @@ function urlFor(id: string): string {
 function useBlurredBackdrop(layer: Layer, index: number, id: string): boolean {
   if (props.fitMode !== 'cover') return false
   if (layer.slide?.kind !== 'single') return false
-  if (index === front.value && props.isVideo) return false
+  if (layer.isVideo || (index === front.value && props.isVideo)) return false
   if ((props.portraitMode ?? 'fill') === 'fill') return false
 
   const dim = props.dimensions?.[id] ?? lastDimensions.value[id]
@@ -203,7 +205,9 @@ watch(
   async (next) => {
     if (!next) {
       layers.value[0].slide = null
+      layers.value[0].isVideo = false
       layers.value[1].slide = null
+      layers.value[1].isVideo = false
       lastFocal.value = {}
       lastDimensions.value = {}
       lastRevisions.value = {}
@@ -214,7 +218,7 @@ watch(
     const isFirst = layers.value[front.value].slide === null
     const back = isFirst ? front.value : 1 - front.value
 
-    layers.value[back] = { slide: next, generation: ++generation }
+    layers.value[back] = { slide: next, generation: ++generation, isVideo: !!props.isVideo }
     // Cache auf die aktuell in den beiden Ebenen verwendeten Ids begrenzen.
     const activeIds = new Set([...idsOf(layers.value[0].slide), ...idsOf(layers.value[1].slide)])
     for (const id of Object.keys(lastFocal.value)) {
@@ -228,6 +232,14 @@ watch(
     }
     await nextTick()
     front.value = back
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.isVideo,
+  (isVid) => {
+    if (isVid) layers.value[front.value].isVideo = true
   },
   { immediate: true },
 )
@@ -267,20 +279,20 @@ function idsOf(slide: Slide | null): string[] {
         <div v-if="layer.slide" class="frame" :class="{ pair: layer.slide.kind === 'pair' }">
           <template v-for="id in idsOf(layer.slide)" :key="`${layer.generation}-${id}`">
             <video
-              v-if="index === front && layer.slide.kind === 'single' && props.isVideo"
+              v-if="layer.slide.kind === 'single' && (layer.isVideo || (index === front && props.isVideo))"
               ref="videoRefs"
               class="photo"
               :class="props.fitMode"
               :src="videoUrl(id)"
               :poster="TRANSPARENT_POSTER"
-              :muted="props.muted ?? true"
-              autoplay
+              :muted="index !== front || (props.muted ?? true)"
+              :autoplay="index === front"
               playsinline
               preload="auto"
               draggable="false"
-              @canplay="onVideoCanPlay"
-              @ended="emit('videoEnded')"
-              @error="emit('videoError')"
+              @canplay="index === front && onVideoCanPlay($event)"
+              @ended="index === front && emit('videoEnded')"
+              @error="index === front && emit('videoError')"
             />
             <template v-else>
               <img
