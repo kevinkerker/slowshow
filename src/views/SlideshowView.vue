@@ -399,14 +399,6 @@ const gestures = createGestureRecognizer({
   // Einstellungen und wird gerade im leeren Zustand gebraucht (FA-43).
   onLongPress: () => router.push('/settings'),
 
-  // Subtiler, gedämpfter Drag-Versatz beim horizontalen Ziehen (E-82).
-  onDragX: (offsetPx, isActive) => {
-    if (!show.hasImages || !active.value) return
-    if (stageTransform.value.scale > 1) return
-    const damped = Math.max(-36, Math.min(36, Math.round(offsetPx * 0.35)))
-    stageTransform.value = { scale: 1, x: damped, y: 0, active: isActive }
-  },
-
   // Vertikales 1-Finger-Wischen: Displayhelligkeit in 5-%-Schritten (E-83).
   // Wie E-48 übernimmt der Wisch die Regelung, falls `deviceControlled` an war.
   canBrightness: () => show.hasImages && active.value,
@@ -569,7 +561,6 @@ onBeforeUnmount(() => {
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
     @pointercancel="onPointerCancel"
-    @lostpointercapture="onPointerCancel"
     @dragstart.prevent
     @contextmenu.prevent
   >
@@ -712,7 +703,6 @@ onBeforeUnmount(() => {
         :aria-label="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
         :title="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
         @pointerdown.stop
-        @pointerup.stop
         @click.stop="videoMuted = !videoMuted"
       >
         <svg v-if="videoMuted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -735,7 +725,6 @@ onBeforeUnmount(() => {
         :aria-label="t('moment.openStrip')"
         :title="t('moment.openStrip')"
         @pointerdown.stop
-        @pointerup.stop
         @click.stop="toggleMomentStrip"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -753,7 +742,6 @@ onBeforeUnmount(() => {
         :title="t('slideshow.openSettings')"
         :aria-label="t('slideshow.openSettings')"
         @pointerdown.stop
-        @pointerup.stop
         @click.stop="openSettings"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -772,7 +760,6 @@ onBeforeUnmount(() => {
         :title="t('slideshow.rotateImage')"
         :disabled="rotating"
         @pointerdown.stop
-        @pointerup.stop
         @click.stop="rotateCurrent"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -790,7 +777,6 @@ onBeforeUnmount(() => {
         :aria-label="t('slideshow.excludeImage')"
         :title="t('slideshow.excludeImage')"
         @pointerdown.stop
-        @pointerup.stop
         @click.stop="excludeCurrent"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">

@@ -103,6 +103,8 @@ class MainActivity : TauriActivity() {
         super.onWebViewCreate(webView)
         // E-88: Videowiedergabe in der Diashow soll ohne vorherige Berührung starten.
         webView.settings.mediaPlaybackRequiresUserGesture = false
+        // E-84: WebView-eigenen Zoom abschalten, damit Pinch/Swipe allein der App gehören.
+        webView.settings.setSupportZoom(false)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, false)
         }

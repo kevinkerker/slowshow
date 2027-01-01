@@ -23,15 +23,17 @@
  */
 
 /** Ab dieser Strecke gilt es als Wischen, nicht als Tippen. */
-export const SWIPE_THRESHOLD_PX = 60
+export const SWIPE_THRESHOLD_PX = 40
 /** Mindeststrecke für einen schnellen Flick (E-82). */
-export const FLICK_MIN_PX = 30
+export const FLICK_MIN_PX = 24
 /** Mindestgeschwindigkeit für einen schnellen Flick in px/ms (E-82). */
-export const FLICK_VELOCITY_PX_PER_MS = 0.35
+export const FLICK_VELOCITY_PX_PER_MS = 0.25
 /** Maximale Dauer eines Flicks in ms (E-82). */
-export const FLICK_MAX_MS = 250
+export const FLICK_MAX_MS = 350
 /** Maximaler visueller Drag-Versatz beim horizontalen Ziehen (E-82). */
 export const DRAG_MAX_OFFSET_PX = 80
+/** Mindest-Abstandsänderung (px), bevor ein 2-Finger-Pinch Zoom aktiviert. */
+export const PINCH_ACTIVATION_PX = 24
 /** So weit darf sich der Finger bewegen, ohne den langen Druck abzubrechen. */
 export const MOVE_TOLERANCE_PX = 12
 /** Ab hier zählt es als langer Druck. */
@@ -48,7 +50,7 @@ export const BRIGHTNESS_STEP_PERCENT = 5
 export const ZOOM_MIN = 1
 export const ZOOM_MAX = 4
 /** Darunter schnappt der Zoom beim Loslassen wieder auf 1× zurück (E-84). */
-export const ZOOM_SNAP_RESET = 1.15
+export const ZOOM_SNAP_RESET = 1.2
 /** Inaktivitätszeit bis zum automatischen Zoom-Reset (E-84). */
 export const ZOOM_RESET_MS = 15_000
 
@@ -174,7 +176,9 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
   let primaryId: number | null = null
   let startX = 0
   let startY = 0
+  let lastX = 0
   let startTime = 0
+  let pinchMoved = false
   let longPressFired = false
   let longPressTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -262,31 +266,25 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
     pinchStartScale = zoomScale
     pinchStartX = zoomX
     pinchStartY = zoomY
-    emitTransform(true)
+    pinchMoved = zoomScale > 1
+    if (pinchMoved) emitTransform(true)
   }
 
   return {
     down(x, y, pointerId = 0) {
       pointers.set(pointerId, { x, y })
 
-      // Erster Finger: entweder Pan (wenn bereits gezoomt) oder normale Geste.
+      // Erster Finger: immer normale Geste (1 Finger blättert immer; Verschieben
+      // im Zoom erfolgt ausschließlich mit 2 Fingern gemeinsam mit Pinch).
       if (pointers.size === 1) {
         primaryId = pointerId
         startX = x
         startY = y
+        lastX = x
         startTime = now()
         longPressFired = false
         lastBrightnessDelta = 0
         clearLongPressTimer()
-
-        if (zoomScale > 1) {
-          clearZoomResetTimer()
-          mode = 'pan'
-          panStartX = zoomX
-          panStartY = zoomY
-          emitTransform(true)
-          return
-        }
 
         mode = 'pending'
         longPressTimer = setTimeout(() => {
@@ -317,6 +315,10 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
         if (pts.length < 2) return
         const d = distance(pts[0], pts[1])
         const m = midpoint(pts[0], pts[1])
+        if (!pinchMoved && Math.abs(d - pinchStartDist) < PINCH_ACTIVATION_PX) {
+          return
+        }
+        pinchMoved = true
         const nextScale = clamp(pinchStartScale * (d / pinchStartDist), ZOOM_MIN, ZOOM_MAX)
         const rawX = pinchStartX + (m.x - pinchStartMid.x)
         const rawY = pinchStartY + (m.y - pinchStartMid.y)
@@ -344,6 +346,7 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
       }
 
       if (pointerId !== primaryId) return
+      lastX = x
       const dx = x - startX
       const dy = y - startY
 
@@ -464,11 +467,12 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
         Math.abs(dx) >= FLICK_MIN_PX &&
         Math.abs(dx) / dt >= FLICK_VELOCITY_PX_PER_MS
 
-      // Waagerechte Bewegung: Distanz (60 px) oder schneller Flick (E-82).
+      // Waagerechte Bewegung: Distanz (40 px) oder schneller Flick (E-82).
       // War die Achse bereits als `drag-x` gelockt, kippt leichtes vertikales
       // Abdriften am Ende den Wisch nicht mehr ab.
       const horizontalOk = wasDragX || Math.abs(dx) > Math.abs(dy)
       if ((Math.abs(dx) >= SWIPE_THRESHOLD_PX || isFlick) && horizontalOk) {
+        if (zoomScale > 1) resetZoomInternal()
         if (dx < 0) handlers.onSwipeLeft()
         else handlers.onSwipeRight()
         return
@@ -489,6 +493,8 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
     },
 
     cancel(pointerId) {
+      const wasDragX = mode === 'drag-x'
+      const dragDx = lastX - startX
       if (pointerId !== undefined) {
         pointers.delete(pointerId)
         if (pointers.size > 0) return
@@ -496,6 +502,15 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
         pointers.clear()
       }
       abortSingleFingerMode()
+      if (wasDragX && Math.abs(dragDx) >= SWIPE_THRESHOLD_PX) {
+        if (zoomScale > 1) resetZoomInternal()
+        mode = 'idle'
+        primaryId = null
+        longPressFired = false
+        if (dragDx < 0) handlers.onSwipeLeft()
+        else handlers.onSwipeRight()
+        return
+      }
       if (zoomScale > 1) finishZoomGesture()
       mode = 'idle'
       primaryId = null

@@ -10,7 +10,6 @@ import {
   SWIPE_THRESHOLD_PX,
   tapZone,
   ZOOM_MAX,
-  ZOOM_RESET_MS,
 } from './useGestures'
 
 /** Breite der Bedienfläche in den Tests — Querformat eines Tablets. */
@@ -393,15 +392,21 @@ describe('Temporärer Pinch-to-Zoom (E-84)', () => {
     expect(lastTransform(onTransform).active).toBe(false)
     expect(onSwipeLeft).not.toHaveBeenCalled()
 
-    // 1-Finger-Pan im gezoomten Bild (kein Blättern!)
-    g.down(600, 400, 3)
-    g.move(400, 350, 3, WIDTH, 800)
-    expect(lastTransform(onTransform).x).toBe(-200)
-    g.up(400, 350, WIDTH, 3)
+    // 2-Finger-Pan im gezoomten Bild (beide Finger um -150 px nach links schieben)
+    g.down(500, 400, 3)
+    g.down(700, 400, 4)
+    g.move(350, 400, 3, WIDTH, 800)
+    g.move(550, 400, 4, WIDTH, 800)
+    expect(lastTransform(onTransform).x).toBe(-150)
+    g.up(350, 400, WIDTH, 3)
+    g.up(550, 400, WIDTH, 4)
     expect(onSwipeLeft).not.toHaveBeenCalled()
 
-    // Auto-Reset nach 15 s Inaktivität
-    vi.advanceTimersByTime(ZOOM_RESET_MS)
+    // 1-Finger-Wisch im gezoomten Bild blättert weiter und setzt Zoom zurück
+    g.down(600, 400, 5)
+    g.move(500, 400, 5, WIDTH, 800)
+    g.up(500, 400, WIDTH, 5)
+    expect(onSwipeLeft).toHaveBeenCalledTimes(1)
     expect(lastTransform(onTransform)).toEqual({
       scale: 1,
       x: 0,
