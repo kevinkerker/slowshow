@@ -53,7 +53,7 @@
   "portraitMode": {
     "pair": "Paaren",
     "blur": "Weichgezeichneter Hintergrund",
-    "fill": "Ausfüllen"
+    "fill": "Zuschneiden"
   },
   "images": {
     "count": "{n} Bilder",
@@ -289,7 +289,8 @@
     "pairModeHint": "Zwei Hochformatfotos nebeneinander auf dem Querformat-Display.",
     "pairModeHintPortrait": "Hochkant umgekehrt: zwei Querformatfotos übereinander.",
     "portraitMode": "Hochkant- & Extremformate",
-    "portraitModeHint": "Bei „Formatfüllend“: Hochkantfotos paaren, unbeschnitten über weichgezeichnetem Hintergrund zeigen oder randlos ausfüllen.",
+    "portraitModeHint": "Bei „Ausfüllen“: Hochkantfotos paaren, unbeschnitten über weichgezeichnetem Hintergrund zeigen oder randlos zuschneiden.",
+    "portraitModeContainHint": "Bei „Einpassen“ bleiben alle Fotos unbeschnitten; hier wirkt nur „Paaren“. Weichgezeichneter Hintergrund und Zuschneiden greifen erst bei „Ausfüllen“.",
     "includeVideos": "Videos einbeziehen",
     "includeVideosHint": "MP4, MOV und WebM werden stumm bis 60 s abgespielt (Ton per Tipp zuschaltbar). Nach dem Einschalten Quellen abgleichen.",
     "maxVideoBytes": "Maximale Videogröße",
@@ -529,6 +530,18 @@
     "versionHeading": "Version {version}",
     "close": "Schließen",
     "autoCloseHint": "Schließt automatisch nach 60 Sekunden",
+    "v1_10": {
+      "sdCardCacheTitle": "Bild-Cache auf SD-Karte & Größenregler",
+      "sdCardCacheBody": "Der Cache lässt sich samt Fortschrittsanzeige auf eine SD-Karte verschieben; das Größenlimit wird per Schieberegler bis zum verfügbaren Speicher eingestellt.",
+      "openFreeMapTitle": "OpenFreeMap-Vektorkarte & Drittlizenzen",
+      "openFreeMapBody": "Aufnahmeorte öffnen eine interaktive OpenFreeMap-Karte samt Button für externe Karten-Apps; alle Drittlizenzen sind direkt unter System abrufbar.",
+      "pinchOutUncropTitle": "Herauszoomen auf das Originalbild",
+      "pinchOutUncropBody": "Im Modus „Ausfüllen“ zeigt 2-Finger-Zusammenziehen temporär das komplette unbeschnittene Bild.",
+      "displaySharpCacheTitle": "Display-scharfe Cache-Auflösung",
+      "displaySharpCacheBody": "Fotos werden an der langen Displaykante ausgerichtet (z. B. 2880 px), damit „Ausfüllen“ und Ken Burns gestochen scharf bleiben.",
+      "videoAndMomentTitle": "Video-Steuerung & Moment-Lightbox",
+      "videoAndMomentBody": "Kompakte Video-Pille oben mittig (Play/Pause, Replay, Ton, Zeit), tippbares „Pausiert“-Abzeichen sowie Vollbild-Lightbox und 60-s-Timeout für die Moment-Leiste."
+    },
     "v1_9": {
       "smartCropTitle": "Intelligenter Bildausschnitt (Smart Crop)",
       "smartCropBody": "Offline-Gesichtserkennung (UltraFace-320) und Saliency-Fallback richten Ausfüllen, Paar-Modus und Ken Burns automatisch auf Gesichter und Motive aus.",

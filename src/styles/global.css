@@ -180,6 +180,11 @@ input::placeholder {
   font-weight: 500;
 }
 
+.ss-segment:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* NF-11: Wer Bewegung reduziert haben möchte, bekommt keine Überblendungen
  * und keinen Ken-Burns-Effekt. */
 @media (prefers-reduced-motion: reduce) {

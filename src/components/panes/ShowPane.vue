@@ -351,6 +351,33 @@ function orderLabel(order: PlayOrder): string {
         </div>
       </SettingRow>
 
+      <SettingRow
+        :label="t('show.portraitMode')"
+        :hint="
+          cfg.fitMode === 'contain'
+            ? t('show.portraitModeContainHint')
+            : t('show.portraitModeHint')
+        "
+      >
+        <div class="ss-segmented">
+          <button
+            v-for="m in PORTRAIT_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: (cfg.portraitMode ?? (cfg.pairMode ? 'pair' : 'fill')) === m }"
+            :disabled="cfg.fitMode === 'contain' && m !== 'pair'"
+            @click="
+              store.patch((d) => {
+                d.portraitMode = m
+                d.pairMode = m === 'pair'
+              })
+            "
+          >
+            {{ t(`portraitMode.${m}`) }}
+          </button>
+        </div>
+      </SettingRow>
+
       <SettingRow :label="t('show.smartCrop')" :hint="t('show.smartCropHint')">
         <ToggleSwitch
           :model-value="cfg.smartCrop ?? true"
@@ -453,28 +480,6 @@ function orderLabel(order: PlayOrder): string {
           :label="t('show.kenBurns')"
           @update:model-value="(v) => store.patch((d) => (d.kenBurns = v))"
         />
-      </SettingRow>
-
-      <SettingRow
-        :label="t('show.portraitMode')"
-        :hint="t('show.portraitModeHint')"
-      >
-        <div class="ss-segmented">
-          <button
-            v-for="m in PORTRAIT_MODES"
-            :key="m"
-            class="ss-segment"
-            :class="{ active: (cfg.portraitMode ?? (cfg.pairMode ? 'pair' : 'fill')) === m }"
-            @click="
-              store.patch((d) => {
-                d.portraitMode = m
-                d.pairMode = m === 'pair'
-              })
-            "
-          >
-            {{ t(`portraitMode.${m}`) }}
-          </button>
-        </div>
       </SettingRow>
 
       <SettingRow :label="t('show.includeVideos')" :hint="t('show.includeVideosHint')">

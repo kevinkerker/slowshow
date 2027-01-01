@@ -450,14 +450,14 @@ räumt `deploy-android.ps1` das alte APK vor dem Bauen weg.
 | Thumbnail-Index | NF-15 | umgesetzt (E-25) — **war zuvor fälschlich als umgesetzt geführt** | `decode::thumbnail`, `cache::read_or_make_thumb`, `panes/ImagesPane.vue` |
 | Akku-Telemetrie | R-08 | umgesetzt (E-23) | `battery.rs`, `MainActivity.batteryState` |
 | Vordergrunddienst | NF-01, teilweise NF-02 | umgesetzt (E-24) — Grenzen siehe dort | `android-src/SlowshowService.kt` |
-| Designsystem v1.2 | E-58 bis E-64 | umgesetzt — helles Erscheinungsbild am Gerät noch zu prüfen | `src/styles/tokens.css`, `src/components/Ss*.vue`, `src/composables/useConfirm.ts`, `useFeedback.ts` |
+| Designsystem v1.2 | E-58 bis E-64 | umgesetzt — helles Erscheinungsbild am Android-Emulator geprüft (01.01.2027, bestanden) | `src/styles/tokens.css`, `src/components/Ss*.vue`, `src/composables/useConfirm.ts`, `useFeedback.ts` |
 | Smart-Home-Ansicht | FA-46, E-72 bis E-79 | umgesetzt, Kotlin übersetzt — am Gerät noch nicht geprüft | `src-tauri/src/smart_home.rs`, `android-src/SmartHomeOverlay.kt`, `MainActivity.showSmartHome`, `panes/SystemPane.vue` |
 | Hochformat-Montage | RB-02, FA-08 | umgesetzt (E-26), Entwurf offen (Phase 3 der Übergabe) | `orientation.rs`, `playlist.rs`, `SlideStage.vue` |
 | CI-Build | Maßnahme zu R-11 und R-13 | umgesetzt | `.github/workflows/ci.yml` |
 | Play-Store-Unterlagen | 5.1, RB-03 | vorbereitet | `notes/store-listing.md`, `docs/privacy-policy.md` |
 | Drittlizenz-Übersicht | 5.1, RB-05 | umgesetzt – Befund zu RB-05 in 10.1 | `docs/third-party-licenses.md`, erzeugt von `scripts/third-party-licenses.mjs` |
 
-**Noch nicht begonnen:** Dauertest über 7 Tage (5.2), Speichertest mit 5 000 Bildern (5.2), Neustart-Test auf echter Hardware. Mit E-10 sind alle drei jetzt durchführbar — das Referenzgerät steht fest und die App läuft darauf.
+**Abgeschlossen (01.01.2027):** 7-Tage-Dauertest auf dem Referenzgerät Xiaomi Pad 6 bestanden; **`v1.10.3`** im Google Play Store veröffentlicht. **Noch offen:** Speichertest mit 5 000 Bildern (5.2), Neustart-Test auf echter Hardware.
 
 ### 11.5 Übergabe an Claude Design und Designsystem v1.2
 

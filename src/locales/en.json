@@ -53,7 +53,7 @@
   "portraitMode": {
     "pair": "Pair",
     "blur": "Blurred background",
-    "fill": "Fill"
+    "fill": "Crop to fill"
   },
   "images": {
     "count": "{n} photos",
@@ -289,7 +289,8 @@
     "pairModeHint": "Two portrait photos side by side on the landscape display.",
     "pairModeHintPortrait": "Portrait reverses it: two landscape photos stacked.",
     "portraitMode": "Portrait & extreme formats",
-    "portraitModeHint": "When using Fill: pair portrait photos, show them uncropped over a blurred background, or fill edge to edge.",
+    "portraitModeHint": "When using Fill: pair portrait photos, show them uncropped over a blurred background, or crop edge to edge.",
+    "portraitModeContainHint": "In Fit mode all photos stay uncropped, so only Pair applies here. Blurred background and Crop to fill activate in Fill mode.",
     "includeVideos": "Include videos",
     "includeVideosHint": "Plays MP4, MOV and WebM muted up to 60 s (unmute via tap). Sync sources after enabling.",
     "maxVideoBytes": "Maximum video size",
@@ -529,6 +530,18 @@
     "versionHeading": "Version {version}",
     "close": "Close",
     "autoCloseHint": "Closes automatically after 60 seconds",
+    "v1_10": {
+      "sdCardCacheTitle": "SD card cache & size slider",
+      "sdCardCacheBody": "Move the image cache to an SD card with progress tracking, and adjust the cache limit with a slider up to available space.",
+      "openFreeMapTitle": "OpenFreeMap vector map & licenses",
+      "openFreeMapBody": "Photo locations open an interactive OpenFreeMap view with an Open in Maps button; third-party licenses are now viewable under System.",
+      "pinchOutUncropTitle": "Pinch out to see the full image",
+      "pinchOutUncropBody": "In Fill mode, pinching out with two fingers temporarily reveals the complete uncropped photo.",
+      "displaySharpCacheTitle": "Display-sharp cache resolution",
+      "displaySharpCacheBody": "Photos scale to the display’s long edge (e.g. 2880 px) so Fill mode and Ken Burns stay razor sharp.",
+      "videoAndMomentTitle": "Video controls & Moment lightbox",
+      "videoAndMomentBody": "Compact top-center video pill (Play/Pause, Replay, Mute, Time), clickable Paused badge, plus fullscreen Moment lightbox and 60 s strip timeout."
+    },
     "v1_9": {
       "smartCropTitle": "Smart crop focal point",
       "smartCropBody": "Offline face detection (UltraFace-320) with saliency fallback frames Fill, Pair mode, and Ken Burns around faces and subjects.",

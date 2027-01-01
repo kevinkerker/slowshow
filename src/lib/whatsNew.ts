@@ -20,6 +20,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.10',
+    items: [
+      {
+        titleKey: 'whatsNew.v1_10.sdCardCacheTitle',
+        bodyKey: 'whatsNew.v1_10.sdCardCacheBody',
+      },
+      {
+        titleKey: 'whatsNew.v1_10.openFreeMapTitle',
+        bodyKey: 'whatsNew.v1_10.openFreeMapBody',
+      },
+      {
+        titleKey: 'whatsNew.v1_10.pinchOutUncropTitle',
+        bodyKey: 'whatsNew.v1_10.pinchOutUncropBody',
+      },
+      {
+        titleKey: 'whatsNew.v1_10.displaySharpCacheTitle',
+        bodyKey: 'whatsNew.v1_10.displaySharpCacheBody',
+      },
+      {
+        titleKey: 'whatsNew.v1_10.videoAndMomentTitle',
+        bodyKey: 'whatsNew.v1_10.videoAndMomentBody',
+      },
+    ],
+  },
+  {
     version: '1.9',
     items: [
       {
