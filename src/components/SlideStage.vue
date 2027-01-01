@@ -133,6 +133,7 @@ function idsOf(slide: Slide | null): string[] {
               autoplay
               playsinline
               preload="auto"
+              draggable="false"
               @ended="emit('videoEnded')"
               @error="emit('videoError')"
             />
@@ -158,6 +159,8 @@ function idsOf(slide: Slide | null): string[] {
   inset: 0;
   background: var(--ss-bg);
   overflow: hidden;
+  pointer-events: none;
+  touch-action: none;
 }
 
 .stage-transform {

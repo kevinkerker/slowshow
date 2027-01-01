@@ -273,6 +273,7 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
       v-if="dialogOpen"
       :source="editing"
       :save-error="saveError"
+      :global-videos-enabled="store.config?.includeVideos ?? false"
       @save="onSave"
       @remove="onRemove"
       @cancel="dialogOpen = false"

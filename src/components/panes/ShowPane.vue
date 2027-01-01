@@ -464,7 +464,7 @@ function orderLabel(order: PlayOrder): string {
       </SettingRow>
 
       <SettingRow
-        v-if="cfg.includeVideos || cfg.sources.some((s) => s.includeVideos)"
+        v-if="cfg.includeVideos"
         :label="t('show.maxVideoBytes')"
         :hint="t('show.maxVideoBytesHint')"
       >

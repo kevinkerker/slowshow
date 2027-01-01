@@ -124,9 +124,35 @@ pub fn order_hash(seed: u64, id: &str) -> u64 {
 /// Die intelligente Mischung zieht statt zu sortieren und liegt deshalb in
 /// `scheduler.rs`; hier landet sie als `Random`, damit ein Aufruf mit `Smart`
 /// nicht ins Leere läuft — welcher Modus gilt, entscheidet `state.rs`.
+#[allow(clippy::too_many_arguments)]
 pub fn build_order(
     index: &CacheIndex,
     enabled_sources: &HashSet<String>,
+    order: PlayOrder,
+    newest_first: bool,
+    filter: &PlaybackFilter,
+    now: i64,
+    seed: u64,
+) -> Vec<String> {
+    build_order_with_videos(
+        index,
+        enabled_sources,
+        enabled_sources,
+        order,
+        newest_first,
+        filter,
+        now,
+        seed,
+    )
+}
+
+/// Wie [`build_order`], filtert zusätzlich Videos aus Quellen heraus, die nicht
+/// in `video_sources` stehen (E-88: Videos verschwinden sofort beim Abschalten).
+#[allow(clippy::too_many_arguments)]
+pub fn build_order_with_videos(
+    index: &CacheIndex,
+    enabled_sources: &HashSet<String>,
+    video_sources: &HashSet<String>,
     order: PlayOrder,
     newest_first: bool,
     filter: &PlaybackFilter,
@@ -138,6 +164,7 @@ pub fn build_order(
         // Quarantaenefotos gehoeren noch nicht zum Bestand (F4, E-31): sie
         // liegen im Cache, warten aber auf Freigabe.
         .filter(|e| !e.excluded && !e.is_quarantined() && enabled_sources.contains(&e.source_id))
+        .filter(|e| !e.is_video() || video_sources.contains(&e.source_id))
         .filter(|e| matches_filter(e, filter, now))
         .collect();
 

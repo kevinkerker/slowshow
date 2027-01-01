@@ -10,7 +10,7 @@
 use crate::cache::Cache;
 use crate::config::ConfigStore;
 use crate::model::{AppConfig, Orientation, PlayOrder, Source};
-use crate::playlist::{build_order, Playlist, Slide};
+use crate::playlist::{build_order_with_videos, Playlist, Slide};
 use crate::schedule::{self, DisplayState};
 use crate::scheduler::{Scheduler, SystemRandom};
 use crate::secrets::{FileKeyProvider, SecretStore};
@@ -594,6 +594,12 @@ impl AppState {
             .filter(|s| s.enabled)
             .map(|s| s.id.clone())
             .collect();
+        let video_sources: HashSet<String> = config
+            .sources
+            .iter()
+            .filter(|s| s.enabled && s.includes_videos(config.include_videos))
+            .map(|s| s.id.clone())
+            .collect();
 
         // Seed nur beim ersten Aufbau ziehen. Zusammen mit der stabilen
         // Hash-Sortierung in `build_order` heißt das: ein Sync oder eine
@@ -610,9 +616,10 @@ impl AppState {
         };
         let order = {
             let cache = self.cache.lock().expect("Cache-Mutex vergiftet");
-            build_order(
+            build_order_with_videos(
                 cache.index(),
                 &enabled,
+                &video_sources,
                 config.order,
                 config.playback.newest_first,
                 &config.filter,
@@ -622,6 +629,17 @@ impl AppState {
         };
 
         let len = order.len();
+        // Ist der aktuell gezeigte Smart-Slide durch eine Änderung (z. B. Videos
+        // abgeschaltet oder Quelle deaktiviert) nicht mehr zulässig, sofort
+        // verwerfen, damit die Diashow ihn nicht mehr anzeigt.
+        if let Ok(mut current) = self.smart_slide.lock() {
+            let invalid = current
+                .as_ref()
+                .is_some_and(|s| !s.ids().iter().all(|id| order.iter().any(|o| o == id)));
+            if invalid {
+                *current = None;
+            }
+        }
         self.playlist
             .lock()
             .expect("Playlist-Mutex vergiftet")

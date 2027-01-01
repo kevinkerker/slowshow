@@ -29,6 +29,8 @@ const props = defineProps<{
   source: Source | null
   /** Fehler beim Speichern, vom aufrufenden Bereich gemeldet. */
   saveError?: string
+  /** Globaler Videoschalter aus Diashow (Master-Switch, E-88). */
+  globalVideosEnabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -59,7 +61,7 @@ const selection = ref<FolderSelection>(allSelected())
  * Öffnen des Dialogs nicht ändern.
  */
 const hideNomedia = ref(true)
-const includeVideos = ref(false)
+const includeVideos = ref(true)
 const minWidth = ref(0)
 const minHeight = ref(0)
 const syncIntervalMinutes = ref(360)
@@ -282,7 +284,7 @@ watch(
       safPath.value = ''
       selection.value = allSelected()
       hideNomedia.value = true
-      includeVideos.value = false
+      includeVideos.value = true
       minWidth.value = 0
       minHeight.value = 0
       syncIntervalMinutes.value = 360
@@ -294,7 +296,7 @@ watch(
     name.value = source.name
     selection.value = selectionOf(source)
     hideNomedia.value = false
-    includeVideos.value = source.includeVideos ?? false
+    includeVideos.value = source.includeVideos ?? true
     minWidth.value = source.minWidth
     minHeight.value = source.minHeight
     syncIntervalMinutes.value = source.syncIntervalMinutes
@@ -563,7 +565,9 @@ function build(): Source | null {
     excludedSubfolders: sel.exclude,
     includeRoot: sel.includeRoot,
     includeNewSubfolders: sel.includeNew,
-    includeVideos: includeVideos.value,
+    includeVideos: props.globalVideosEnabled
+      ? includeVideos.value
+      : (props.source?.includeVideos ?? null),
     minWidth: Math.max(0, Number(minWidth.value) || 0),
     minHeight: Math.max(0, Number(minHeight.value) || 0),
     syncIntervalMinutes: Math.max(5, Number(syncIntervalMinutes.value) || 360),
@@ -942,6 +946,7 @@ function message(e: unknown): string {
             </SettingRow>
 
             <SettingRow
+              v-if="props.globalVideosEnabled"
               :label="t('sourceForm.includeVideos')"
               :hint="t('sourceForm.includeVideosHint')"
             >

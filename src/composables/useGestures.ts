@@ -48,7 +48,7 @@ export const BRIGHTNESS_STEP_PERCENT = 5
 export const ZOOM_MIN = 1
 export const ZOOM_MAX = 4
 /** Darunter schnappt der Zoom beim Loslassen wieder auf 1× zurück (E-84). */
-export const ZOOM_SNAP_RESET = 1.05
+export const ZOOM_SNAP_RESET = 1.15
 /** Inaktivitätszeit bis zum automatischen Zoom-Reset (E-84). */
 export const ZOOM_RESET_MS = 15_000
 
@@ -465,7 +465,10 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
         Math.abs(dx) / dt >= FLICK_VELOCITY_PX_PER_MS
 
       // Waagerechte Bewegung: Distanz (60 px) oder schneller Flick (E-82).
-      if ((Math.abs(dx) >= SWIPE_THRESHOLD_PX || isFlick) && Math.abs(dx) > Math.abs(dy)) {
+      // War die Achse bereits als `drag-x` gelockt, kippt leichtes vertikales
+      // Abdriften am Ende den Wisch nicht mehr ab.
+      const horizontalOk = wasDragX || Math.abs(dx) > Math.abs(dy)
+      if ((Math.abs(dx) >= SWIPE_THRESHOLD_PX || isFlick) && horizontalOk) {
         if (dx < 0) handlers.onSwipeLeft()
         else handlers.onSwipeRight()
         return

@@ -339,11 +339,12 @@ const gestures = createGestureRecognizer({
   // Einstellungen und wird gerade im leeren Zustand gebraucht (FA-43).
   onLongPress: () => router.push('/settings'),
 
-  // Subtiler 1:1-Drag-Versatz beim horizontalen Ziehen (E-82).
+  // Subtiler, gedämpfter Drag-Versatz beim horizontalen Ziehen (E-82).
   onDragX: (offsetPx, isActive) => {
     if (!show.hasImages || !active.value) return
     if (stageTransform.value.scale > 1) return
-    stageTransform.value = { scale: 1, x: offsetPx, y: 0, active: isActive }
+    const damped = Math.max(-36, Math.min(36, Math.round(offsetPx * 0.35)))
+    stageTransform.value = { scale: 1, x: damped, y: 0, active: isActive }
   },
 
   // Vertikales 1-Finger-Wischen: Displayhelligkeit in 5-%-Schritten (E-83).
@@ -413,7 +414,11 @@ function onPointerDown(e: PointerEvent) {
   overlaysWereOpenAtDown = overlaysRevealed.value
   show.resumeFromSmartHome()
   revealOverlays()
-  ;(e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId)
+  try {
+    ;(e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId)
+  } catch {
+    // Synthetische oder bereits beendete Pointer-IDs ignorieren.
+  }
   gestures.down(e.clientX, e.clientY, e.pointerId)
 }
 
@@ -484,6 +489,8 @@ onBeforeUnmount(() => {
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
     @pointercancel="onPointerCancel"
+    @lostpointercapture="onPointerCancel"
+    @dragstart.prevent
     @contextmenu.prevent
   >
     <SlideStage

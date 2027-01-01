@@ -996,9 +996,11 @@ impl Source {
             .unwrap_or(self.subfolders.is_empty())
     }
 
-    /// Bezieht diese Quelle Videos ein (E-88)? Pro-Quelle-Wert schlägt globalen Standard.
-    pub fn includes_videos(&self, global_default: bool) -> bool {
-        self.include_videos.unwrap_or(global_default)
+    /// Bezieht diese Quelle Videos ein (E-88)? Global ist Master-Schalter:
+    /// ist er aus, liefert keine Quelle Videos; ist er an, gilt der Quellenwert
+    /// (Standard `true`, solange nicht ausdrücklich abgeschaltet).
+    pub fn includes_videos(&self, global_enabled: bool) -> bool {
+        global_enabled && self.include_videos.unwrap_or(true)
     }
 
     /// Nur entfernte Quellen holt der Rust-Sync selbst ab; lokale Ordner treibt
@@ -1437,11 +1439,12 @@ mod tests {
     #[test]
     fn quelle_video_einstellung_ueberschreibt_globalen_standard_e_88() {
         let mut s = webdav_source();
+        // Global aus -> Master-Schalter sperrt alle Quellen.
         assert!(!s.includes_videos(false));
         assert!(s.includes_videos(true));
 
         s.include_videos = Some(true);
-        assert!(s.includes_videos(false));
+        assert!(!s.includes_videos(false));
         assert!(s.includes_videos(true));
 
         s.include_videos = Some(false);
