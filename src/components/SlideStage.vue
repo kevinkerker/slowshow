@@ -8,14 +8,20 @@
  * Layout neu zu berechnen. Genau das ist der Unterschied zwischen einer
  * flüssigen und einer ruckelnden Überblendung auf einem alten Tablet (R-02).
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { stageUrl } from '@/lib/api'
 import type { StageTransform } from '@/composables/useGestures'
-import type { FitMode, LiveFrame, Slide } from '@/lib/types'
+import type { FitMode, LiveFrame, PortraitMode, Slide } from '@/lib/types'
 
 const props = defineProps<{
   slide: Slide | null
   fitMode: FitMode
+  /** Umgang mit Hochkant- und Extremformaten bei „Ausfüllen“ (E-93). */
+  portraitMode?: PortraitMode
+  /** Bildmaße je Bild-ID für Beschnittverlust-Berechnung (E-93). */
+  dimensions?: Record<string, { width: number; height: number }>
+  /** Cache-Busting-Revision je Bild-ID nach manueller Drehung (E-94). */
+  revisions?: Record<string, number>
   transitionEnabled: boolean
   transitionMs: number
   kenBurns: boolean
@@ -43,6 +49,37 @@ const emit = defineEmits<{
 }>()
 
 const videoRefs = ref<HTMLVideoElement[]>([])
+const stageRef = ref<HTMLElement | null>(null)
+const stageWidth = ref(typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 1920)
+const stageHeight = ref(typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 1080)
+
+let resizeObserver: ResizeObserver | null = null
+
+onMounted(() => {
+  const el = stageRef.value
+  if (!el) return
+  if (el.clientWidth > 0 && el.clientHeight > 0) {
+    stageWidth.value = el.clientWidth
+    stageHeight.value = el.clientHeight
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect
+        if (width > 0 && height > 0) {
+          stageWidth.value = width
+          stageHeight.value = height
+        }
+      }
+    })
+    resizeObserver.observe(el)
+  }
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
 
 watch(
   [() => props.playing, videoRefs],
@@ -87,6 +124,8 @@ let generation = 0
 /** Merkt sich die letzten Fokuspunkte der aktiven Ebenen, damit beim
  * Ueberblenden das ausblendende Bild nicht kurz zur Mitte springt (E-92). */
 const lastFocal = ref<Record<string, { x: number; y: number }>>({})
+const lastDimensions = ref<Record<string, { width: number; height: number }>>({})
+const lastRevisions = ref<Record<string, number>>({})
 
 watch(
   () => props.focalPoints,
@@ -98,6 +137,55 @@ watch(
   },
   { immediate: true, deep: true },
 )
+
+watch(
+  () => props.dimensions,
+  (next) => {
+    if (!next) return
+    for (const [id, dim] of Object.entries(next)) {
+      lastDimensions.value[id] = dim
+    }
+  },
+  { immediate: true, deep: true },
+)
+
+watch(
+  () => props.revisions,
+  (next) => {
+    if (!next) return
+    for (const [id, rev] of Object.entries(next)) {
+      lastRevisions.value[id] = rev
+    }
+  },
+  { immediate: true, deep: true },
+)
+
+function urlFor(id: string): string {
+  const rev = props.revisions?.[id] ?? lastRevisions.value[id]
+  return stageUrl(id, props.liveFrame, rev)
+}
+
+/**
+ * Prüft, ob ein Einzelbild im Modus „Ausfüllen“ wegen stark abweichendem
+ * Seitenverhältnis (> 35 % Beschnittverlust) über einem weichgezeichneten
+ * Hintergrund unbeschnitten dargestellt werden soll (E-93).
+ */
+function useBlurredBackdrop(layer: Layer, index: number, id: string): boolean {
+  if (props.fitMode !== 'cover') return false
+  if (layer.slide?.kind !== 'single') return false
+  if (index === front.value && props.isVideo) return false
+  if ((props.portraitMode ?? 'fill') === 'fill') return false
+
+  const dim = props.dimensions?.[id] ?? lastDimensions.value[id]
+  if (!dim || dim.width <= 0 || dim.height <= 0) return false
+
+  const sW = stageWidth.value > 0 ? stageWidth.value : 1920
+  const sH = stageHeight.value > 0 ? stageHeight.value : 1080
+  const stageRatio = sW / sH
+  const imgRatio = dim.width / dim.height
+  const cropLoss = 1 - Math.min(imgRatio / stageRatio, stageRatio / imgRatio)
+  return cropLoss > 0.35
+}
 
 function focalStyle(id: string) {
   const fp = props.focalPoints?.[id] ?? lastFocal.value[id]
@@ -117,6 +205,8 @@ watch(
       layers.value[0].slide = null
       layers.value[1].slide = null
       lastFocal.value = {}
+      lastDimensions.value = {}
+      lastRevisions.value = {}
       return
     }
     // Erstes Bild ohne Überblendung — sonst startet die App mit einem
@@ -129,6 +219,12 @@ watch(
     const activeIds = new Set([...idsOf(layers.value[0].slide), ...idsOf(layers.value[1].slide)])
     for (const id of Object.keys(lastFocal.value)) {
       if (!activeIds.has(id)) delete lastFocal.value[id]
+    }
+    for (const id of Object.keys(lastDimensions.value)) {
+      if (!activeIds.has(id)) delete lastDimensions.value[id]
+    }
+    for (const id of Object.keys(lastRevisions.value)) {
+      if (!activeIds.has(id)) delete lastRevisions.value[id]
     }
     await nextTick()
     front.value = back
@@ -156,7 +252,7 @@ function idsOf(slide: Slide | null): string[] {
 </script>
 
 <template>
-  <div class="stage">
+  <div ref="stageRef" class="stage">
     <div class="stage-transform" :style="transformStyle">
       <div
         v-for="(layer, index) in layers"
@@ -175,7 +271,7 @@ function idsOf(slide: Slide | null): string[] {
               ref="videoRefs"
               class="photo"
               :class="props.fitMode"
-              :src="stageUrl(id, props.liveFrame)"
+              :src="urlFor(id)"
               :poster="TRANSPARENT_POSTER"
               :muted="props.muted ?? true"
               autoplay
@@ -186,16 +282,31 @@ function idsOf(slide: Slide | null): string[] {
               @ended="emit('videoEnded')"
               @error="emit('videoError')"
             />
-            <img
-              v-else
-              class="photo"
-              :class="[props.fitMode, { 'ken-burns': props.kenBurns && !zoomed }]"
-              :style="focalStyle(id)"
-              :src="stageUrl(id, props.liveFrame)"
-              alt=""
-              decoding="async"
-              draggable="false"
-            />
+            <template v-else>
+              <img
+                v-if="useBlurredBackdrop(layer, index, id)"
+                class="photo-backdrop"
+                :src="urlFor(id)"
+                alt=""
+                aria-hidden="true"
+                draggable="false"
+              />
+              <img
+                class="photo"
+                :class="[
+                  useBlurredBackdrop(layer, index, id) ? 'contain' : props.fitMode,
+                  {
+                    'over-backdrop': useBlurredBackdrop(layer, index, id),
+                    'ken-burns': props.kenBurns && !zoomed,
+                  },
+                ]"
+                :style="focalStyle(id)"
+                :src="urlFor(id)"
+                alt=""
+                decoding="async"
+                draggable="false"
+              />
+            </template>
           </template>
         </div>
       </div>
@@ -285,6 +396,31 @@ function idsOf(slide: Slide | null): string[] {
 
 .photo.cover {
   object-fit: cover;
+}
+
+/* E-93: Weichgezeichneter, abgedunkelter Hintergrund für Hochkant-/Extremformate. */
+.photo-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(28px) brightness(0.45);
+  transform: scale(1.12);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.photo.over-backdrop {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
 }
 
 /* FA-10: langsames Zoomen und Schwenken. Rein über `transform` — kein

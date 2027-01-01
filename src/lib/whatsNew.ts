@@ -27,6 +27,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
         bodyKey: 'whatsNew.v1_9.smartCropBody',
       },
       {
+        titleKey: 'whatsNew.v1_9.blurredBackdropTitle',
+        bodyKey: 'whatsNew.v1_9.blurredBackdropBody',
+      },
+      {
+        titleKey: 'whatsNew.v1_9.rotateImageTitle',
+        bodyKey: 'whatsNew.v1_9.rotateImageBody',
+      },
+      {
         titleKey: 'whatsNew.v1_9.momentLimitTitle',
         bodyKey: 'whatsNew.v1_9.momentLimitBody',
       },

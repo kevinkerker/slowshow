@@ -46,6 +46,9 @@ export interface PlaybackConfig {
 /** Darstellung bei abweichendem Seitenverhältnis (FA-05). */
 export type FitMode = 'contain' | 'cover'
 
+/** Umgang mit Hochkant- und Extremformaten bei „Ausfüllen“ (E-93). */
+export type PortraitMode = 'pair' | 'blur' | 'fill'
+
 /** Ausrichtung des Rahmens (E-26). Gegenstück zu `model::Orientation`. */
 export type Orientation = 'landscape' | 'portrait' | 'auto'
 
@@ -87,6 +90,8 @@ export interface OverlayConfig {
   showSettingsButton: OverlayVisibility
   /** Durchgestrichenes Auge — Bild aus der Diashow nehmen (FA-30). */
   showExcludeButton: OverlayVisibility
+  /** Drehen-Knopf — Foto um 90° im Uhrzeigersinn drehen (E-94). */
+  showRotateButton?: OverlayVisibility
   /** Hinweis, wenn Fotos auf Freigabe warten (F4, E-31). */
   showQuarantineHint: boolean
   /** Ziffern oder Zeiger für die Uhr über dem Foto (E-20). */
@@ -292,6 +297,8 @@ export interface AppConfig {
   smartHome: SmartHomeConfig
   /** Zwei Hochformatbilder nebeneinander (FA-08). */
   pairMode: boolean
+  /** Umgang mit Hochkant- und Extremformaten bei „Ausfüllen“ (E-93). */
+  portraitMode?: PortraitMode
   /** Langsames Zoomen/Schwenken (FA-10). */
   kenBurns: boolean
   /** Intelligenter Bildausschnitt via Gesichtserkennung & Saliency (E-92). */
@@ -343,6 +350,8 @@ export interface CacheEntry {
   focalY?: number | null
   width: number
   height: number
+  /** Manuelle Drehung im Uhrzeigersinn in Grad: 0, 90, 180 oder 270 (E-94). */
+  rotationDeg?: number
   bytes: number
   addedAt: number
   lastShown: number | null

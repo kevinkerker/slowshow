@@ -694,6 +694,7 @@ mod tests {
             focal_y: None,
             width: 100,
             height: 100,
+            rotation_deg: 0,
             bytes: 10,
             added_at: 0,
             last_shown: last,

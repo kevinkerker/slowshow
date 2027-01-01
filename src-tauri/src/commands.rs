@@ -233,6 +233,19 @@ pub fn include_image(state: State<'_, AppState>, id: String) -> Res<()> {
     cache.flush().map_err(|e| e.to_string())
 }
 
+/// Dreht ein gecachtes Foto um 90° im Uhrzeigersinn (E-94).
+#[tauri::command]
+pub fn rotate_image(state: State<'_, AppState>, id: String) -> Res<CacheEntry> {
+    let entry = {
+        let mut cache = state.cache.lock().map_err(|_| "Cache gesperrt")?;
+        let updated = cache.rotate_90(&id).map_err(|e| e.to_string())?;
+        cache.flush().map_err(|e| e.to_string())?;
+        updated
+    };
+    state.rebuild_playlist();
+    Ok(entry)
+}
+
 #[tauri::command]
 pub fn cache_stats(state: State<'_, AppState>) -> CacheStats {
     let max = state.config_snapshot().cache.max_bytes;
@@ -1701,6 +1714,7 @@ mod tests {
             focal_y: None,
             width: 10,
             height: 10,
+            rotation_deg: 0,
             bytes: 1,
             added_at: 0,
             last_shown: if shows > 0 { Some(1) } else { None },

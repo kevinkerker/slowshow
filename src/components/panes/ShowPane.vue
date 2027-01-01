@@ -23,9 +23,11 @@ import type {
   Orientation,
   OverlayVisibility,
   PlayOrder,
+  PortraitMode,
 } from '@/lib/types'
 
 const OVERLAY_MODES: OverlayVisibility[] = ['off', 'onTap', 'on']
+const PORTRAIT_MODES: PortraitMode[] = ['pair', 'blur', 'fill']
 const MOMENT_WINDOWS: MomentWindow[] = ['min15', 'hour1', 'hour6', 'sameDay']
 const MOMENT_LIMITS = [10, 30, 50] as const
 const VIDEO_SIZE_OPTIONS = [25, 50, 100, 250, 500].map((mb) => mb * 1024 * 1024)
@@ -454,14 +456,25 @@ function orderLabel(order: PlayOrder): string {
       </SettingRow>
 
       <SettingRow
-        :label="t('show.pairMode')"
-        :hint="cfg.orientation === 'portrait' ? t('show.pairModeHintPortrait') : t('show.pairModeHint')"
+        :label="t('show.portraitMode')"
+        :hint="t('show.portraitModeHint')"
       >
-        <ToggleSwitch
-          :model-value="cfg.pairMode"
-          :label="t('show.pairMode')"
-          @update:model-value="(v) => store.patch((d) => (d.pairMode = v))"
-        />
+        <div class="ss-segmented">
+          <button
+            v-for="m in PORTRAIT_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: (cfg.portraitMode ?? (cfg.pairMode ? 'pair' : 'fill')) === m }"
+            @click="
+              store.patch((d) => {
+                d.portraitMode = m
+                d.pairMode = m === 'pair'
+              })
+            "
+          >
+            {{ t(`portraitMode.${m}`) }}
+          </button>
+        </div>
       </SettingRow>
 
       <SettingRow :label="t('show.includeVideos')" :hint="t('show.includeVideosHint')">
@@ -612,6 +625,20 @@ function orderLabel(order: PlayOrder): string {
             class="ss-segment"
             :class="{ active: cfg.overlays.showExcludeButton === m }"
             @click="store.patch((d) => (d.overlays.showExcludeButton = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
+      </SettingRow>
+
+      <SettingRow :label="t('show.showRotateButton')" :hint="t('show.showRotateButtonHint')">
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: (cfg.overlays.showRotateButton ?? 'onTap') === m }"
+            @click="store.patch((d) => (d.overlays.showRotateButton = m))"
           >
             {{ t(`overlayMode.${m}`) }}
           </button>

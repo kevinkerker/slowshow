@@ -91,6 +91,9 @@ pub struct CacheEntry {
     /// Maße der Cache-Ablage nach Skalierung (NF-12).
     pub width: u32,
     pub height: u32,
+    /// Manuelle Drehung im Uhrzeigersinn in Grad: 0, 90, 180 oder 270 (E-94).
+    #[serde(default)]
+    pub rotation_deg: u16,
     /// Größe der Cache-Datei in Bytes — Grundlage des Ringpuffers (FA-27).
     pub bytes: u64,
     pub added_at: i64,
@@ -547,6 +550,7 @@ mod tests {
             focal_y: None,
             width: 1920,
             height: 1080,
+            rotation_deg: 0,
             bytes,
             added_at: added,
             last_shown: None,

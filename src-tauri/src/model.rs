@@ -129,6 +129,19 @@ pub enum FitMode {
     Cover,
 }
 
+/// Umgang mit Hochkantbildern und Extremformaten bei „Ausfüllen“ (E-93).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum PortraitMode {
+    /// Zwei Hochkantbilder nebeneinander (FA-08); übrige Einzelbilder mit weichgezeichnetem Hintergrund.
+    Pair,
+    /// Unbeschnitten über weichgezeichnetem, abgedunkeltem Hintergrund.
+    #[default]
+    Blur,
+    /// Randlos ausfüllen (mit Beschnitt).
+    Fill,
+}
+
 /// Ausrichtung des Rahmens (E-26).
 ///
 /// Als Einstellung und nicht über den Lagesensor: ein fest an die Wand
@@ -231,6 +244,10 @@ fn default_overlay_on() -> OverlayVisibility {
     OverlayVisibility::On
 }
 
+fn default_overlay_on_tap() -> OverlayVisibility {
+    OverlayVisibility::OnTap
+}
+
 /// Einrastzone für Overlay-Gruppen auf der Diashow (E-90).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -320,6 +337,9 @@ pub struct OverlayConfig {
     /// Durchgestrichenes Auge — Bild aus der Diashow nehmen (FA-30).
     #[serde(default = "default_overlay_on")]
     pub show_exclude_button: OverlayVisibility,
+    /// Drehen-Knopf — Foto um 90° im Uhrzeigersinn drehen (E-94).
+    #[serde(default = "default_overlay_on_tap")]
+    pub show_rotate_button: OverlayVisibility,
     /// Hinweis, wenn Fotos auf Freigabe warten (F4, E-31).
     ///
     /// Abschaltbar, weil eine dauerhafte Einblendung der Ruhe des Entwurfs
@@ -362,6 +382,7 @@ impl Default for OverlayConfig {
             pixel_shift: true,
             show_settings_button: OverlayVisibility::On,
             show_exclude_button: OverlayVisibility::On,
+            show_rotate_button: OverlayVisibility::OnTap,
             show_quarantine_hint: true,
             clock_style: ClockStyle::Digital,
             clock_zone: OverlayZone::BottomLeft,
@@ -655,6 +676,9 @@ pub struct AppConfig {
     /// Zwei Hochformatbilder nebeneinander (FA-08).
     #[serde(default)]
     pub pair_mode: bool,
+    /// Umgang mit Hochkant- & Extremformaten bei „Ausfüllen“ (E-93).
+    #[serde(default)]
+    pub portrait_mode: Option<PortraitMode>,
     /// Langsames Zoomen/Schwenken (FA-10).
     #[serde(default)]
     pub ken_burns: bool,
@@ -723,6 +747,7 @@ impl Default for AppConfig {
             upnp: UpnpConfig::default(),
             smart_home: SmartHomeConfig::default(),
             pair_mode: false,
+            portrait_mode: None,
             ken_burns: false,
             smart_crop: true,
             include_videos: false,
@@ -738,11 +763,27 @@ impl Default for AppConfig {
 }
 
 impl AppConfig {
+    /// Effektiver Modus für Hochkant- und Extremformate (E-93).
+    ///
+    /// Ältere Konfigurationen ohne `portrait_mode` fallen abwärtskompatibel
+    /// auf `pair_mode` zurück (`true` → `Pair`, `false` → `Fill`).
+    pub fn effective_portrait_mode(&self) -> PortraitMode {
+        self.portrait_mode.unwrap_or(if self.pair_mode {
+            PortraitMode::Pair
+        } else {
+            PortraitMode::Fill
+        })
+    }
+
     /// Erzwingt die im Lastenheft festgelegten Wertebereiche.
     ///
     /// Wird nach jedem Laden und vor jedem Schreiben angewandt, damit weder eine
     /// von Hand bearbeitete Datei noch ein REST-Aufruf (FA-55) unsinnige Werte setzt.
     pub fn clamp(&mut self) {
+        // E-93: `portrait_mode` und `pair_mode` synchron halten.
+        let mode = self.effective_portrait_mode();
+        self.portrait_mode = Some(mode);
+        self.pair_mode = mode == PortraitMode::Pair;
         // FA-02: mindestens 5 Sekunden bis 30 Minuten.
         self.interval_seconds = self.interval_seconds.clamp(5, 1800);
         self.transition.duration_ms = self.transition.duration_ms.clamp(100, 10_000);
@@ -1107,6 +1148,31 @@ mod tests {
         assert_eq!(o.show_folder_name, OverlayVisibility::Off);
         assert_eq!(o.show_settings_button, OverlayVisibility::On);
         assert_eq!(o.show_exclude_button, OverlayVisibility::On);
+        assert_eq!(o.show_rotate_button, OverlayVisibility::OnTap);
+    }
+
+    #[test]
+    fn portrait_mode_bleibt_kompatibel_zu_pair_mode_e_93() {
+        let mut legacy_pair: AppConfig =
+            serde_json::from_str(r#"{ "pairMode": true }"#).expect("muss lesen");
+        assert_eq!(legacy_pair.effective_portrait_mode(), PortraitMode::Pair);
+        legacy_pair.clamp();
+        assert_eq!(legacy_pair.portrait_mode, Some(PortraitMode::Pair));
+        assert!(legacy_pair.pair_mode);
+
+        let mut legacy_fill: AppConfig =
+            serde_json::from_str(r#"{ "pairMode": false }"#).expect("muss lesen");
+        assert_eq!(legacy_fill.effective_portrait_mode(), PortraitMode::Fill);
+        legacy_fill.clamp();
+        assert_eq!(legacy_fill.portrait_mode, Some(PortraitMode::Fill));
+        assert!(!legacy_fill.pair_mode);
+
+        let mut blur: AppConfig =
+            serde_json::from_str(r#"{ "portraitMode": "blur", "pairMode": true }"#)
+                .expect("muss lesen");
+        blur.clamp();
+        assert_eq!(blur.portrait_mode, Some(PortraitMode::Blur));
+        assert!(!blur.pair_mode);
     }
 
     #[test]

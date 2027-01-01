@@ -450,6 +450,7 @@ mod tests {
             focal_y: None,
             width: 1920,
             height: 1080,
+            rotation_deg: 0,
             bytes: 100,
             added_at,
             last_shown,

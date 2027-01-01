@@ -168,6 +168,7 @@ pub fn run() {
             commands::image_info,
             commands::exclude_image,
             commands::include_image,
+            commands::rotate_image,
             commands::image_page,
             commands::release_quarantine,
             commands::quarantine_count,

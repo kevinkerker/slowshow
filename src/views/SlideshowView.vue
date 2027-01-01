@@ -33,7 +33,7 @@ import * as api from '@/lib/api'
 import { formatLocation } from '@/lib/format'
 import { localeTag } from '@/lib/i18n'
 import { retryUntilResolved } from '@/lib/retry'
-import { EVENTS, isOverlayVisible, type CacheEntry } from '@/lib/types'
+import { EVENTS, isOverlayVisible, type CacheEntry, type PortraitMode } from '@/lib/types'
 import { listen } from '@tauri-apps/api/event'
 
 const router = useRouter()
@@ -76,6 +76,7 @@ const hasOnTapOverlays = computed(() => {
     o.showLocation,
     o.showSettingsButton,
     o.showExcludeButton,
+    o.showRotateButton ?? 'onTap',
   ].some((v) => v === 'onTap')
   return anyOnTap || momentPhotos.value.length > 0
 })
@@ -103,6 +104,12 @@ const showSettingsButton = computed(() =>
 )
 const showExcludeButton = computed(() =>
   isOverlayVisible(cfg.value?.overlays.showExcludeButton, overlaysRevealed.value),
+)
+const showRotateButton = computed(() =>
+  isOverlayVisible(cfg.value?.overlays.showRotateButton ?? 'onTap', overlaysRevealed.value),
+)
+const rotateRightSlots = computed(
+  () => (showSettingsButton.value ? 1 : 0) + (showExcludeButton.value ? 1 : 0),
 )
 
 const clockZone = computed(() => cfg.value?.overlays.clockZone ?? 'bottomLeft')
@@ -133,6 +140,39 @@ const nightClock = computed(() => config.display?.showNightClock ?? false)
 const currentEntry = computed(() => {
   const id = show.currentIds[0]
   return id ? (show.info[id] ?? null) : null
+})
+
+/** Effektiver Modus für Hochkant- und Extremformate (E-93). */
+const portraitMode = computed<PortraitMode>(
+  () => cfg.value?.portraitMode ?? (cfg.value?.pairMode ? 'pair' : 'fill'),
+)
+
+/** Bildmaße je sichtbarer Bild-ID für Beschnittverlust-Prüfung (E-93). */
+const dimensions = computed<Record<string, { width: number; height: number }>>(() => {
+  const out: Record<string, { width: number; height: number }> = {}
+  for (const id of show.currentIds) {
+    const entry = show.info[id]
+    if (entry && entry.width > 0 && entry.height > 0) {
+      out[id] = { width: entry.width, height: entry.height }
+    }
+  }
+  return out
+})
+
+/** Lokaler Revisionszähler je Bild-ID nach manueller Drehung (E-94). */
+const rotateRevs = ref<Record<string, number>>({})
+const rotating = ref(false)
+
+/** Cache-Busting-Revisionen je sichtbarer Bild-ID (E-94). */
+const revisions = computed<Record<string, number>>(() => {
+  const out: Record<string, number> = {}
+  for (const id of show.currentIds) {
+    const deg = show.info[id]?.rotationDeg ?? 0
+    const local = rotateRevs.value[id] ?? 0
+    const rev = local > 0 ? local * 1000 + deg : deg
+    if (rev > 0) out[id] = rev
+  }
+  return out
 })
 
 /** Normierte Fokuspunkte pro sichtbarer Bild-ID (E-92). */
@@ -466,6 +506,26 @@ async function excludeCurrent() {
   if (await show.excludeCurrent()) flash(t('slideshow.excluded'))
 }
 
+async function rotateCurrent() {
+  const entry = currentEntry.value
+  if (!entry || entry.mediaKind === 'video' || rotating.value) return
+  rotating.value = true
+  revealOverlays()
+  try {
+    const updated = await api.rotateImage(entry.id)
+    show.info[entry.id] = updated
+    rotateRevs.value = {
+      ...rotateRevs.value,
+      [entry.id]: (rotateRevs.value[entry.id] ?? 0) + 1,
+    }
+    flash(t('slideshow.rotated'))
+  } catch (e) {
+    console.error('Foto drehen fehlgeschlagen', e)
+  } finally {
+    rotating.value = false
+  }
+}
+
 let unlistenSync: (() => void) | null = null
 
 onMounted(async () => {
@@ -517,6 +577,9 @@ onBeforeUnmount(() => {
       v-if="cfg"
       :slide="show.slide"
       :fit-mode="cfg.fitMode"
+      :portrait-mode="portraitMode"
+      :dimensions="dimensions"
+      :revisions="revisions"
       :transition-enabled="cfg.transition.enabled"
       :transition-ms="cfg.transition.durationMs"
       :ken-burns="cfg.kenBurns"
@@ -696,6 +759,25 @@ onBeforeUnmount(() => {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3.2" />
           <path d="M19.2 14.6a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.55v.17a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1.03H2.6a2 2 0 0 1 0-4h.09A1.7 1.7 0 0 0 4.24 8.4a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 9.71 2.5v-.17a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.55 1.03h.17a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1.03z" />
+        </svg>
+      </button>
+    </Transition>
+
+    <Transition name="fade">
+      <button
+        v-if="show.hasImages && active && !currentIsVideo && showRotateButton"
+        class="corner-button rotate-hint"
+        :style="{ right: `calc(24px + ${rotateRightSlots} * (var(--ss-touch-target) + 8px))` }"
+        :aria-label="t('slideshow.rotateImage')"
+        :title="t('slideshow.rotateImage')"
+        :disabled="rotating"
+        @pointerdown.stop
+        @pointerup.stop
+        @click.stop="rotateCurrent"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <path d="M21 3v6h-6" />
         </svg>
       </button>
     </Transition>

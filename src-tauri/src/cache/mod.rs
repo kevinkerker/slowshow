@@ -67,6 +67,8 @@ pub enum CacheError {
     Io(#[from] std::io::Error),
     #[error("Cache-Index ist beschädigt: {0}")]
     Corrupt(#[from] serde_json::Error),
+    #[error("{0}")]
+    Invalid(String),
 }
 
 impl CacheError {
@@ -502,6 +504,7 @@ impl Cache {
             focal_y: None,
             width: 0,
             height: 0,
+            rotation_deg: 0,
             bytes: bytes.len() as u64,
             added_at: now,
             last_shown,
@@ -540,6 +543,7 @@ impl Cache {
         let last_shown = self.index.get(&id).and_then(|e| e.last_shown);
         let excluded = self.index.get(&id).map(|e| e.excluded).unwrap_or(false);
         let show_count = self.index.get(&id).map(|e| e.show_count).unwrap_or(0);
+        let rotation_deg = self.index.get(&id).map(|e| e.rotation_deg).unwrap_or(0);
         // Herkunft ueberlebt ein Update: dieselbe Mail, dasselbe Foto in
         // neuer Fassung -- Absender und Quarantaenestand bleiben gueltig.
         let mail = self.index.get(&id).and_then(|e| e.mail.clone());
@@ -568,6 +572,7 @@ impl Cache {
             focal_y: prepared.focal_y,
             width: prepared.width,
             height: prepared.height,
+            rotation_deg,
             bytes: prepared.bytes.len() as u64,
             added_at: now,
             last_shown,
@@ -580,6 +585,60 @@ impl Cache {
         self.index.insert(entry.clone());
         self.dirty = true;
         Ok(entry)
+    }
+
+    /// Dreht ein gecachtes Foto sofort um 90° im Uhrzeigersinn (E-94).
+    ///
+    /// Das Cache-JPEG wird physisch gedreht und atomar überschrieben, das alte
+    /// Vorschaubild entfernt, `width`/`height` getauscht und ein vorhandener
+    /// Smart-Crop-Fokuspunkt mitgedreht. Die Originaldatei an der Quelle
+    /// bleibt unberührt.
+    pub fn rotate_90(&mut self, id: &str) -> Result<CacheEntry, CacheError> {
+        use image::ImageEncoder;
+
+        let entry = self
+            .index
+            .get(id)
+            .ok_or_else(|| CacheError::Invalid(format!("Unbekanntes Bild: {id}")))?;
+        if entry.is_video() {
+            return Err(CacheError::Invalid(
+                "Videos können nicht gedreht werden".into(),
+            ));
+        }
+
+        let path = self.image_path(id);
+        let raw = std::fs::read(&path)?;
+        let img = image::load_from_memory(&raw)
+            .map_err(|e| CacheError::Invalid(format!("Bild konnte nicht dekodiert werden: {e}")))?;
+        let rotated = img.rotate90().to_rgb8();
+
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85)
+            .write_image(
+                rotated.as_raw(),
+                rotated.width(),
+                rotated.height(),
+                image::ExtendedColorType::Rgb8,
+            )
+            .map_err(|e| CacheError::Invalid(format!("JPEG-Kodierung fehlgeschlagen: {e}")))?;
+
+        write_atomic(&path, &out)?;
+        let _ = std::fs::remove_file(self.thumb_path(id));
+
+        let entry = self
+            .index
+            .get_mut(id)
+            .ok_or_else(|| CacheError::Invalid(format!("Unbekanntes Bild: {id}")))?;
+        std::mem::swap(&mut entry.width, &mut entry.height);
+        entry.bytes = out.len() as u64;
+        entry.thumb_bytes = None;
+        entry.rotation_deg = (entry.rotation_deg + 90) % 360;
+        if let (Some(fx), Some(fy)) = (entry.focal_x, entry.focal_y) {
+            entry.focal_x = Some((1.0 - fy).clamp(0.0, 1.0));
+            entry.focal_y = Some(fx.clamp(0.0, 1.0));
+        }
+        self.dirty = true;
+        Ok(entry.clone())
     }
 
     /// Löscht Bild/Video und Indexeintrag.
@@ -796,6 +855,65 @@ mod tests {
         std::fs::remove_file(cache.image_path(&entry.id)).unwrap();
         let second = cache.read_or_make_thumb(&entry.id).expect("aus der Datei");
         assert_eq!(first, second);
+    }
+
+    #[test]
+    fn rotate_90_dreht_bild_masse_fokus_und_loescht_thumb_e_94() {
+        let dir = TempDir::new("rotate-90");
+        let mut cache = Cache::open(dir.path()).unwrap();
+        let mut prep = real_prepared(800, 600);
+        prep.focal_x = Some(0.2);
+        prep.focal_y = Some(0.3);
+        let entry = cache
+            .store("s1", "a.jpg", "a.jpg", prep, None, None, None, 100)
+            .unwrap();
+        assert_eq!(entry.rotation_deg, 0);
+
+        // Vorschaubild erzeugen, damit wir dessen Löschung prüfen können.
+        assert!(cache.read_or_make_thumb(&entry.id).is_some());
+        assert!(cache.thumb_path(&entry.id).exists());
+
+        // 1. Drehung: 0 -> 90, 800x600 -> 600x800, (0.2, 0.3) -> (0.7, 0.2)
+        let r1 = cache.rotate_90(&entry.id).unwrap();
+        assert_eq!((r1.width, r1.height), (600, 800));
+        assert_eq!(r1.rotation_deg, 90);
+        assert_eq!(r1.thumb_bytes, None);
+        assert!(!cache.thumb_path(&entry.id).exists());
+        assert!((r1.focal_x.unwrap() - 0.7).abs() < 1e-5);
+        assert!((r1.focal_y.unwrap() - 0.2).abs() < 1e-5);
+
+        // Physisches JPEG hat ebenfalls die getauschten Maße.
+        let decoded = image::load_from_memory(&cache.read_image(&entry.id).unwrap()).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (600, 800));
+
+        // 2., 3., 4. Drehung -> voller Zyklus zurück auf 0° und Ausgangsmaße.
+        let r2 = cache.rotate_90(&entry.id).unwrap();
+        assert_eq!(r2.rotation_deg, 180);
+        assert_eq!((r2.width, r2.height), (800, 600));
+
+        let r3 = cache.rotate_90(&entry.id).unwrap();
+        assert_eq!(r3.rotation_deg, 270);
+        assert_eq!((r3.width, r3.height), (600, 800));
+
+        let r4 = cache.rotate_90(&entry.id).unwrap();
+        assert_eq!(r4.rotation_deg, 0);
+        assert_eq!((r4.width, r4.height), (800, 600));
+        assert!((r4.focal_x.unwrap() - 0.2).abs() < 1e-5);
+        assert!((r4.focal_y.unwrap() - 0.3).abs() < 1e-5);
+
+        // Re-Sync (store) übernimmt bestehendes rotation_deg.
+        let r_once = cache.rotate_90(&entry.id).unwrap();
+        assert_eq!(r_once.rotation_deg, 90);
+        let updated = cache
+            .store("s1", "a.jpg", "a.jpg", real_prepared(800, 600), None, None, None, 200)
+            .unwrap();
+        assert_eq!(updated.rotation_deg, 90);
+
+        // Videos lehnen rotate_90 ab.
+        let vid = cache
+            .store_video("s1", "v.mp4", "v.mp4", b"fake", "video/mp4", None, None, None, 300)
+            .unwrap();
+        assert!(cache.rotate_90(&vid.id).is_err());
     }
 
     #[test]

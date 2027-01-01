@@ -91,6 +91,36 @@ const entries = ref<CacheEntry[]>([])
 const total = ref(0)
 const loading = ref(false)
 const sentinel = ref<HTMLElement | null>(null)
+const rotateRevs = ref<Record<string, number>>({})
+const rotatingIds = ref<Record<string, boolean>>({})
+
+function thumbRev(entry: CacheEntry): number {
+  const deg = entry.rotationDeg ?? 0
+  const local = rotateRevs.value[entry.id] ?? 0
+  return local > 0 ? local * 1000 + deg : deg
+}
+
+async function rotate(entry: CacheEntry) {
+  if (entry.mediaKind === 'video' || rotatingIds.value[entry.id]) return
+  rotatingIds.value = { ...rotatingIds.value, [entry.id]: true }
+  try {
+    const updated = await api.rotateImage(entry.id)
+    const idx = entries.value.findIndex((e) => e.id === entry.id)
+    if (idx >= 0) {
+      entries.value[idx] = updated
+    }
+    rotateRevs.value = {
+      ...rotateRevs.value,
+      [entry.id]: (rotateRevs.value[entry.id] ?? 0) + 1,
+    }
+  } catch (e) {
+    console.error('Foto drehen fehlgeschlagen', e)
+  } finally {
+    const next = { ...rotatingIds.value }
+    delete next[entry.id]
+    rotatingIds.value = next
+  }
+}
 
 const locale = computed(() => localeTag(store.config?.language ?? 'auto'))
 const done = computed(() => entries.value.length >= total.value)
@@ -248,20 +278,38 @@ watch(filter, () => {
     <p v-if="!loading && total === 0" class="muted">{{ t('images.empty') }}</p>
 
     <div class="grid">
-      <button
+      <div
         v-for="entry in entries"
         :key="entry.id"
         class="cell"
         :class="{ excluded: entry.excluded }"
+        role="button"
+        tabindex="0"
         :title="entry.fileName"
         @click="toggle(entry)"
+        @keydown.enter.self="toggle(entry)"
+        @keydown.space.self.prevent="toggle(entry)"
       >
         <div v-if="entry.mediaKind === 'video'" class="video-thumb ss-always-dark" aria-hidden="true">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
             <polygon points="8,5 19,12 8,19" />
           </svg>
         </div>
-        <img v-else :src="thumbUrl(entry.id)" :alt="entry.fileName" loading="lazy" decoding="async" />
+        <img v-else :src="thumbUrl(entry.id, thumbRev(entry))" :alt="entry.fileName" loading="lazy" decoding="async" />
+        <button
+          v-if="entry.mediaKind !== 'video'"
+          type="button"
+          class="rotate-btn ss-always-dark"
+          :aria-label="t('images.rotateImage')"
+          :title="t('images.rotateImage')"
+          :disabled="!!rotatingIds[entry.id]"
+          @click.stop="rotate(entry)"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        </button>
         <!-- Beschriftung und Abzeichen liegen auf dem Foto und bleiben deshalb
              auch im hellen Erscheinungsbild dunkel (E-64). -->
         <span class="label ss-always-dark">
@@ -272,7 +320,7 @@ watch(filter, () => {
         <span v-else-if="entry.mail?.quarantined" class="badge waiting ss-always-dark">
           {{ t('images.waiting') }}
         </span>
-      </button>
+      </div>
     </div>
 
     <!-- Freigabe-Dialog (F4, E-35). Zeigt zuerst, von wem das Bild kommt,
@@ -283,7 +331,7 @@ watch(filter, () => {
       <div class="release" role="dialog" aria-modal="true">
         <img
           class="preview"
-          :src="imageUrl(releasing.id)"
+          :src="imageUrl(releasing.id, thumbRev(releasing))"
           :alt="releasing.fileName"
           decoding="async"
         />
@@ -349,10 +397,38 @@ watch(filter, () => {
   border-radius: var(--ss-radius-sm);
   overflow: hidden;
   background: var(--ss-surface);
+  cursor: pointer;
   /* Überspringt Layout und Malen für alles, was gerade nicht sichtbar ist —
      der Grund, warum auch 5 000 Zellen flüssig bleiben (R-03, NF-03). */
   content-visibility: auto;
   contain-intrinsic-size: 128px;
+}
+
+.rotate-btn {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-pill);
+  background: var(--ss-overlay-scrim);
+  color: var(--ss-text-body);
+  cursor: pointer;
+  z-index: 2;
+}
+
+.rotate-btn:active {
+  color: var(--ss-accent);
+  border-color: var(--ss-border-strong);
+}
+
+.rotate-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .cell img {

@@ -37,8 +37,9 @@ import type {
  * 5-MB-Foto als JSON-Array durch die Brücke zu schieben würde den
  * WebView-Speicher sprengen (R-03, NF-13).
  */
-export function imageUrl(id: string): string {
-  return convertFileSrc(id, 'slowshow')
+export function imageUrl(id: string, rev?: number): string {
+  const base = convertFileSrc(id, 'slowshow')
+  return rev && rev > 0 ? `${base}?r=${rev}` : base
 }
 
 /**
@@ -51,9 +52,13 @@ export function imageUrl(id: string): string {
  * liest nur den Pfad. Das alte Bild bleibt stehen, bis das neue geladen ist
  * (HTML: „pending request") — kein Flackern, kein Vorladen nötig.
  */
-export function stageUrl(id: string, live: LiveFrame | null | undefined): string {
+export function stageUrl(
+  id: string,
+  live: LiveFrame | null | undefined,
+  rev?: number,
+): string {
   if (live && live.id === id) return `${imageUrl(id)}?f=${live.frame}`
-  return imageUrl(id)
+  return imageUrl(id, rev)
 }
 
 /**
@@ -72,8 +77,9 @@ export const THUMB_PREFIX = 't_'
  * `thumb%2F<id>`. Buchstabe und Unterstrich überstehen die Kodierung
  * unverändert.
  */
-export function thumbUrl(id: string): string {
-  return convertFileSrc(THUMB_PREFIX + id, 'slowshow')
+export function thumbUrl(id: string, rev?: number): string {
+  const base = convertFileSrc(THUMB_PREFIX + id, 'slowshow')
+  return rev && rev > 0 ? `${base}?r=${rev}` : base
 }
 
 // ── Konfiguration ────────────────────────────────────────────────────────────
@@ -200,6 +206,9 @@ export const imageInfo = (id: string): Promise<CacheEntry | null> =>
 export const excludeImage = (id: string): Promise<void> => invoke('exclude_image', { id })
 
 export const includeImage = (id: string): Promise<void> => invoke('include_image', { id })
+
+/** Dreht ein gecachtes Foto um 90° im Uhrzeigersinn (E-94). */
+export const rotateImage = (id: string): Promise<CacheEntry> => invoke('rotate_image', { id })
 
 
 // ── Cache und Quellen ────────────────────────────────────────────────────────

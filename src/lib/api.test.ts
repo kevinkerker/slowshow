@@ -30,6 +30,13 @@ describe('Bild-URLs', () => {
     expect(imageUrl(id).endsWith(id)).toBe(true)
   })
 
+  it('haengt optionale Cache-Busting-Revision an Bild- und Thumb-URLs an (E-94)', () => {
+    expect(imageUrl('abc123', 0)).toBe(imageUrl('abc123'))
+    expect(imageUrl('abc123', 90)).toBe(`${imageUrl('abc123')}?r=90`)
+    expect(thumbUrl('abc123', 0)).toBe(thumbUrl('abc123'))
+    expect(thumbUrl('abc123', 90)).toBe(`${thumbUrl('abc123')}?r=90`)
+  })
+
   it('erzeugt eine Id, die als ein Pfadsegment durchgeht', () => {
     // Der Grund fuer das Praefix: `convertFileSrc` kodiert die Id als *ein*
     // Segment. Ein Schraegstrich darin wuerde zu %2F und liesse sich im

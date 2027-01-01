@@ -90,4 +90,55 @@ describe('SlideStage — Livebild (E-67)', () => {
     expect(img.style.objectPosition).toBe('25% 35%')
     expect(img.style.transformOrigin).toBe('25% 35%')
   })
+
+  it('zeigt weichgezeichneten Hintergrund bei starkem Beschnittverlust (E-93)', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1920, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 1080, configurable: true })
+
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'p1' } as Slide,
+        fitMode: 'cover',
+        portraitMode: 'blur',
+        dimensions: { p1: { width: 1000, height: 1800 } },
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: false,
+      },
+    })
+    await w.vm.$nextTick()
+
+    expect(w.find('.layer.visible .photo-backdrop').exists()).toBe(true)
+    const fg = w.get('.layer.visible img.photo')
+    expect(fg.classes()).toContain('contain')
+    expect(fg.classes()).toContain('over-backdrop')
+
+    // Bei portraitMode 'fill' wird kein Backdrop gerendert, sondern hart gefüllt.
+    await w.setProps({ portraitMode: 'fill' })
+    expect(w.find('.layer.visible .photo-backdrop').exists()).toBe(false)
+    expect(w.get('.layer.visible img.photo').classes()).toContain('cover')
+
+    // Normales 4:3-Foto (cropLoss <= 0.35) bleibt randlos mit cover.
+    await w.setProps({
+      portraitMode: 'blur',
+      dimensions: { p1: { width: 1600, height: 1200 } },
+    })
+    expect(w.find('.layer.visible .photo-backdrop').exists()).toBe(false)
+    expect(w.get('.layer.visible img.photo').classes()).toContain('cover')
+  })
+
+  it('haengt Cache-Busting-Revision nach Drehung an (E-94)', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'r1' } as Slide,
+        fitMode: 'contain',
+        revisions: { r1: 1090 },
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: false,
+      },
+    })
+    await w.vm.$nextTick()
+    expect(w.get('.layer.visible img.photo').attributes('src')).toBe(`${imageUrl('r1')}?r=1090`)
+  })
 })

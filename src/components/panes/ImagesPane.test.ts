@@ -195,4 +195,30 @@ describe('ImagesPane — Startfilter', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect(page).toHaveBeenCalledWith(0, 200, 'all')
   })
+
+  it('dreht ein Foto um 90 Grad per Kachel-Knopf ohne es auszublenden (E-94)', async () => {
+    const entry = {
+      ...wartend('rot1', 'oma@example.org'),
+      mail: null,
+      rotationDeg: 0,
+    } as unknown as CacheEntry
+    vi.spyOn(api, 'imagePage').mockResolvedValue({ entries: [entry], total: 1 } as never)
+    const rotateSpy = vi.spyOn(api, 'rotateImage').mockResolvedValue({
+      ...entry,
+      rotationDeg: 90,
+    })
+    const excludeSpy = vi.spyOn(api, 'excludeImage').mockResolvedValue()
+
+    const w = mount(ImagesPane, { global: { plugins: [i18n] } })
+    await new Promise((r) => setTimeout(r, 0))
+    await w.vm.$nextTick()
+
+    await w.get('.rotate-btn').trigger('click')
+    await new Promise((r) => setTimeout(r, 0))
+    await w.vm.$nextTick()
+
+    expect(rotateSpy).toHaveBeenCalledWith('rot1')
+    expect(excludeSpy).not.toHaveBeenCalled()
+    expect(w.get('.cell img').attributes('src')).toContain('?r=')
+  })
 })
