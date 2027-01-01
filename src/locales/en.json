@@ -29,7 +29,11 @@
     "holdHint": "Press and hold to open",
     "brightnessLevel": "Brightness {level}%",
     "muteVideo": "Mute video",
-    "unmuteVideo": "Unmute video"
+    "unmuteVideo": "Unmute video",
+    "playVideo": "Play video",
+    "pauseVideo": "Pause video",
+    "replayVideo": "Replay video",
+    "videoControls": "Video controls"
   },
   "night": {
     "restUntil": "Resting until {time}",

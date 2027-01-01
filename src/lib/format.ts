@@ -174,6 +174,15 @@ export function formatDimensions(width: number, height: number): string {
   return `${width} × ${height}`
 }
 
+/** Videoposition oder -dauer als "0:12" (E-96). */
+export function formatVideoTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+  const total = Math.floor(seconds)
+  const mins = Math.floor(total / 60)
+  const secs = total % 60
+  return `${mins}:${String(secs).padStart(2, '0')}`
+}
+
 /** Dateiname ohne Endung — im Entwurf steht die Endung nicht in der Unterschrift. */
 export function stripExtension(fileName: string): string {
   const dot = fileName.lastIndexOf('.')

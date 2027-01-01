@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import SlideStage from './SlideStage.vue'
 import { imageUrl } from '@/lib/api'
@@ -140,5 +140,34 @@ describe('SlideStage — Livebild (E-67)', () => {
     })
     await w.vm.$nextTick()
     expect(w.get('.layer.visible img.photo').attributes('src')).toBe(`${imageUrl('r1')}?r=1090`)
+  })
+
+  it('meldet Videozeit und startet per replayVideo von vorn (E-96)', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'vid2' } as Slide,
+        fitMode: 'contain',
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: false,
+        isVideo: true,
+        playing: true,
+        muted: true,
+      },
+    })
+    await w.vm.$nextTick()
+    const videoEl = w.get('.layer.visible video').element as HTMLVideoElement
+    Object.defineProperty(videoEl, 'duration', { value: 34, configurable: true })
+    videoEl.currentTime = 12
+    const playSpy = vi.spyOn(videoEl, 'play').mockResolvedValue(undefined)
+
+    await w.get('.layer.visible video').trigger('timeupdate')
+    expect(w.emitted('videoTime')?.[0]).toEqual([12, 34])
+
+    ;(w.vm as unknown as { replayVideo: () => void }).replayVideo()
+    expect(videoEl.currentTime).toBe(0)
+    expect(playSpy).toHaveBeenCalled()
+    const events = w.emitted('videoTime') ?? []
+    expect(events[events.length - 1]).toEqual([0, 34])
   })
 })

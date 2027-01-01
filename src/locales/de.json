@@ -29,7 +29,11 @@
     "holdHint": "Zum Öffnen gedrückt halten",
     "brightnessLevel": "Helligkeit {level} %",
     "muteVideo": "Ton aus",
-    "unmuteVideo": "Ton an"
+    "unmuteVideo": "Ton an",
+    "playVideo": "Video abspielen",
+    "pauseVideo": "Video pausieren",
+    "replayVideo": "Video von vorne abspielen",
+    "videoControls": "Videosteuerung"
   },
   "night": {
     "restUntil": "Ruhemodus bis {time}",

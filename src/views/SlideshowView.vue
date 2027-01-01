@@ -30,7 +30,7 @@ import {
 } from '@/composables/useGestures'
 import { usePixelShift } from '@/composables/usePixelShift'
 import * as api from '@/lib/api'
-import { formatLocation } from '@/lib/format'
+import { formatLocation, formatVideoTime } from '@/lib/format'
 import { localeTag } from '@/lib/i18n'
 import { retryUntilResolved } from '@/lib/retry'
 import { EVENTS, isOverlayVisible, type CacheEntry, type PortraitMode } from '@/lib/types'
@@ -78,7 +78,7 @@ const hasOnTapOverlays = computed(() => {
     o.showExcludeButton,
     o.showRotateButton ?? 'onTap',
   ].some((v) => v === 'onTap')
-  return anyOnTap || momentPhotos.value.length > 0
+  return anyOnTap || momentPhotos.value.length > 0 || currentIsVideo.value
 })
 
 const showClock = computed(() =>
@@ -200,11 +200,50 @@ const focalPoints = computed<Record<string, { x: number; y: number }>>(() => {
 
 /** Höchstdauer eines Videos in der Diashow (E-88): 60 s. */
 const VIDEO_MAX_SECONDS = 60
+const slideStageRef = ref<InstanceType<typeof SlideStage> | null>(null)
 const currentIsVideo = computed(() => currentEntry.value?.mediaKind === 'video')
 const videoMuted = ref(true)
+const videoCurrentTime = ref(0)
+const videoDuration = ref(0)
 const videoPlaying = computed(
   () => show.playing && !show.suspended && !show.zoomSuspended && active.value,
 )
+/** Kompakte Video-Steuerung oben mittig (E-96): bei Tipp oder dauerhaft bei Pause. */
+const showVideoControls = computed(
+  () =>
+    currentIsVideo.value &&
+    active.value &&
+    show.hasImages &&
+    momentPreviewIndex.value === null &&
+    (overlaysRevealed.value || !show.playing),
+)
+const videoTimeText = computed(() =>
+  videoDuration.value > 0
+    ? `${formatVideoTime(videoCurrentTime.value)} / ${formatVideoTime(videoDuration.value)}`
+    : formatVideoTime(videoCurrentTime.value),
+)
+
+function onVideoTime(current: number, duration: number) {
+  videoCurrentTime.value = current
+  videoDuration.value = duration
+}
+
+async function toggleVideoPlay() {
+  await show.togglePlaying()
+  revealOverlays()
+}
+
+async function replayVideo() {
+  if (!show.playing) await show.togglePlaying()
+  slideStageRef.value?.replayVideo()
+  show.restartTimer()
+  revealOverlays()
+}
+
+function toggleVideoMute() {
+  videoMuted.value = !videoMuted.value
+  revealOverlays()
+}
 
 /** Geöffnetes In-App-OSM-Kartenmodal (E-89, E-95). */
 const mapEntry = ref<CacheEntry | null>(null)
@@ -488,6 +527,8 @@ watch(
   () => {
     gestures.resetZoom()
     videoMuted.value = true
+    videoCurrentTime.value = 0
+    videoDuration.value = 0
   },
 )
 
@@ -616,6 +657,7 @@ onBeforeUnmount(() => {
   >
     <SlideStage
       v-if="cfg"
+      ref="slideStageRef"
       :slide="show.slide"
       :fit-mode="cfg.fitMode"
       :portrait-mode="portraitMode"
@@ -632,6 +674,7 @@ onBeforeUnmount(() => {
       :focal-points="focalPoints"
       @video-ended="onVideoEnded"
       @video-error="onVideoError"
+      @video-time="onVideoTime"
     />
 
     <!-- Verlauf für die Lesbarkeit der Einblendungen — folgt den belegten Rändern (E-90). -->
@@ -719,7 +762,65 @@ onBeforeUnmount(() => {
          ausgeblendet wird. -->
     <div class="top-stack">
       <Transition name="fade">
-        <div v-if="paused" class="paused" :style="{ transform: pausedShift }" role="status">
+        <div
+          v-if="showVideoControls"
+          class="video-controls"
+          :class="{ 'is-paused': !show.playing }"
+          role="group"
+          :aria-label="t('slideshow.videoControls')"
+          @pointerdown.stop
+        >
+          <button
+            class="video-ctrl-btn"
+            :class="{ accent: !show.playing }"
+            :aria-label="show.playing ? t('slideshow.pauseVideo') : t('slideshow.playVideo')"
+            :title="show.playing ? t('slideshow.pauseVideo') : t('slideshow.playVideo')"
+            @click.stop="toggleVideoPlay"
+          >
+            <svg v-if="show.playing" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16" rx="1.2" />
+              <rect x="14" y="4" width="4" height="16" rx="1.2" />
+            </svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M7 4.5 L20 12 L7 19.5 Z" />
+            </svg>
+          </button>
+
+          <button
+            class="video-ctrl-btn"
+            :aria-label="t('slideshow.replayVideo')"
+            :title="t('slideshow.replayVideo')"
+            @click.stop="replayVideo"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 2.64-6.36" />
+              <path d="M3 3v6h6" />
+            </svg>
+          </button>
+
+          <button
+            class="video-ctrl-btn"
+            :aria-label="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
+            :title="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
+            @click.stop="toggleVideoMute"
+          >
+            <svg v-if="videoMuted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" />
+              <path d="M22 9 L16 15 M16 9 L22 15" />
+            </svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" />
+              <path d="M15.5 8.5 A5 5 0 0 1 15.5 15.5" />
+              <path d="M19 5 A10 10 0 0 1 19 19" />
+            </svg>
+          </button>
+
+          <span class="video-time" aria-live="off">{{ videoTimeText }}</span>
+        </div>
+      </Transition>
+
+      <Transition name="fade">
+        <div v-if="paused && !currentIsVideo" class="paused" :style="{ transform: pausedShift }" role="status">
           <svg width="13" height="15" viewBox="0 0 12 14" aria-hidden="true">
             <rect x="0" y="0" width="4" height="14" rx="1.4" fill="currentColor" />
             <rect x="8" y="0" width="4" height="14" rx="1.4" fill="currentColor" />
@@ -759,30 +860,9 @@ onBeforeUnmount(() => {
          Einstellungen. -->
     <Transition name="fade">
       <button
-        v-if="currentIsVideo && active"
-        class="corner-button mute-hint"
-        :aria-label="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
-        :title="videoMuted ? t('slideshow.unmuteVideo') : t('slideshow.muteVideo')"
-        @pointerdown.stop
-        @click.stop="videoMuted = !videoMuted"
-      >
-        <svg v-if="videoMuted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" />
-          <path d="M22 9 L16 15 M16 9 L22 15" />
-        </svg>
-        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M11 5 L6 9 H2 V15 H6 L11 19 Z" />
-          <path d="M15.5 8.5 A5 5 0 0 1 15.5 15.5" />
-          <path d="M19 5 A10 10 0 0 1 19 19" />
-        </svg>
-      </button>
-    </Transition>
-
-    <Transition name="fade">
-      <button
         v-if="overlaysRevealed && momentPhotos.length > 0 && active"
         class="corner-button moment-hint"
-        :class="{ shifted: currentIsVideo, active: momentOpen }"
+        :class="{ active: momentOpen }"
         :aria-label="t('moment.openStrip')"
         :title="t('moment.openStrip')"
         @pointerdown.stop
@@ -1005,15 +1085,58 @@ onBeforeUnmount(() => {
   z-index: 15;
 }
 
-.settings-hint {
-  right: 24px;
+.video-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 6px;
+  background: var(--ss-overlay-scrim);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ss-border-strong);
+  border-radius: var(--ss-radius-pill);
+  color: var(--ss-text-body);
+  pointer-events: auto;
 }
 
-.mute-hint {
-  left: 24px;
-  background: var(--ss-overlay-scrim);
-  border-color: var(--ss-border-strong);
+.video-controls.is-paused {
+  border-color: var(--ss-accent);
+}
+
+.video-ctrl-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ss-radius-pill);
   color: var(--ss-text-body);
+  transition: color var(--ss-transition), background-color var(--ss-transition);
+}
+
+.video-ctrl-btn.accent {
+  color: var(--ss-accent);
+}
+
+.video-ctrl-btn:active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ss-accent);
+}
+
+.video-time {
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--ss-border-strong);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ss-text-body);
+  white-space: nowrap;
+}
+
+.settings-hint {
+  right: 24px;
 }
 
 .moment-hint {
@@ -1024,10 +1147,6 @@ onBeforeUnmount(() => {
   background: var(--ss-overlay-scrim);
   border-color: var(--ss-border-strong);
   color: var(--ss-text-body);
-}
-
-.moment-hint.shifted {
-  left: calc(24px + var(--ss-touch-target) + 8px);
 }
 
 .moment-hint.active {

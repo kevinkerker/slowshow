@@ -11,6 +11,7 @@ import {
   formatLocation,
   formatRelativeTime,
   formatTakenAt,
+  formatVideoTime,
   osmEmbedUrl,
   stripExtension,
 } from './format'
@@ -188,5 +189,17 @@ describe('formatLocation / formatCoords / osmEmbedUrl (E-89)', () => {
     const url = osmEmbedUrl(41.8902, 12.4922)
     expect(url).toContain('https://www.openstreetmap.org/export/embed.html?')
     expect(url).toContain('marker=41.89020%2C12.49220')
+  })
+})
+
+describe('formatVideoTime (E-96)', () => {
+  it('formatiert Sekunden kompakt als m:ss', () => {
+    expect(formatVideoTime(0)).toBe('0:00')
+    expect(formatVideoTime(9.8)).toBe('0:09')
+    expect(formatVideoTime(34)).toBe('0:34')
+    expect(formatVideoTime(75.2)).toBe('1:15')
+    expect(formatVideoTime(-5)).toBe('0:00')
+    expect(formatVideoTime(Number.NaN)).toBe('0:00')
+    expect(formatVideoTime(Number.POSITIVE_INFINITY)).toBe('0:00')
   })
 })

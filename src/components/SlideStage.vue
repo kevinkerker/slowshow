@@ -46,6 +46,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   videoEnded: []
   videoError: []
+  videoTime: [current: number, duration: number]
 }>()
 
 const videoRefs = ref<HTMLVideoElement[]>([])
@@ -81,17 +82,6 @@ onBeforeUnmount(() => {
   resizeObserver = null
 })
 
-watch(
-  [() => props.playing, videoRefs],
-  () => {
-    for (const el of videoRefs.value) {
-      if (props.playing === false) el.pause()
-      else void el.play().catch(() => {})
-    }
-  },
-  { flush: 'post' },
-)
-
 const zoomed = computed(() => (props.stageTransform?.scale ?? 1) > 1.001)
 
 const transformStyle = computed(() => {
@@ -122,6 +112,23 @@ const layers = ref<[Layer, Layer]>([
 ])
 const front = ref(0)
 let generation = 0
+
+function frontVideoElement(): HTMLVideoElement | null {
+  const layer = String(front.value)
+  return videoRefs.value.find((el) => el.dataset.layer === layer) ?? videoRefs.value[0] ?? null
+}
+
+watch(
+  [() => props.playing, videoRefs, front],
+  () => {
+    const activeEl = frontVideoElement()
+    for (const el of videoRefs.value) {
+      if (props.playing === false || el !== activeEl) el.pause()
+      else void el.play().catch(() => {})
+    }
+  },
+  { flush: 'post' },
+)
 
 /** Merkt sich die letzten Fokuspunkte der aktiven Ebenen, damit beim
  * Ueberblenden das ausblendende Bild nicht kurz zur Mitte springt (E-92). */
@@ -252,10 +259,34 @@ function onVideoCanPlay(e: Event) {
   const el = e.currentTarget as HTMLVideoElement | null
   if (!el) return
   el.muted = props.muted ?? true
+  emitVideoTime(el)
   if (props.playing !== false) {
     void el.play().catch(() => {})
   }
 }
+
+function emitVideoTime(el: HTMLVideoElement | null) {
+  if (!el) return
+  const current = Number.isFinite(el.currentTime) ? el.currentTime : 0
+  const duration = Number.isFinite(el.duration) ? el.duration : 0
+  emit('videoTime', current, duration)
+}
+
+function onVideoTimeUpdate(e: Event) {
+  emitVideoTime(e.currentTarget as HTMLVideoElement | null)
+}
+
+/** Spielt das aktive Video von vorne ab (E-96). */
+function replayVideo() {
+  const el = frontVideoElement()
+  if (!el) return
+  el.currentTime = 0
+  el.muted = props.muted ?? true
+  emitVideoTime(el)
+  void el.play().catch(() => {})
+}
+
+defineExpose({ replayVideo })
 
 function idsOf(slide: Slide | null): string[] {
   if (!slide) return []
@@ -281,6 +312,7 @@ function idsOf(slide: Slide | null): string[] {
             <video
               v-if="layer.slide.kind === 'single' && (layer.isVideo || (index === front && props.isVideo))"
               ref="videoRefs"
+              :data-layer="index"
               class="photo"
               :class="props.fitMode"
               :src="videoUrl(id)"
@@ -291,6 +323,8 @@ function idsOf(slide: Slide | null): string[] {
               preload="auto"
               draggable="false"
               @canplay="index === front && onVideoCanPlay($event)"
+              @loadedmetadata="index === front && onVideoTimeUpdate($event)"
+              @timeupdate="index === front && onVideoTimeUpdate($event)"
               @ended="index === front && emit('videoEnded')"
               @error="index === front && emit('videoError')"
             />
