@@ -190,4 +190,24 @@ describe('SlideStage — Livebild (E-67)', () => {
     await w.setProps({ playing: true })
     expect(img.classes()).not.toContain('ken-burns-paused')
   })
+
+  it('zeigt im uncropped-Zustand contain zentriert ohne Ken Burns (E-101)', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'u1' } as Slide,
+        fitMode: 'cover',
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: true,
+        focalPoints: { u1: { x: 0.2, y: 0.8 } },
+        stageTransform: { scale: 1, x: 0, y: 0, active: false, uncropped: true },
+      },
+    })
+    await w.vm.$nextTick()
+    const img = w.get('.layer.visible img.photo')
+    expect(img.classes()).toContain('contain')
+    expect(img.classes()).not.toContain('cover')
+    expect(img.classes()).not.toContain('ken-burns')
+    expect((img.element as HTMLImageElement).style.objectPosition).toBe('50% 50%')
+  })
 })

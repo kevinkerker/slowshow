@@ -142,6 +142,23 @@ impl Cache {
         Ok(cache)
     }
 
+    /// Erzeugt einen leeren, nicht an das Dateisystem gebundenen Cache (E-99).
+    ///
+    /// Wird genutzt, wenn eine gewählte SD-Karte beim Start fehlt: so bleibt
+    /// der interne `imagecache/`-Ordner garantiert unangetastet.
+    pub fn empty(root: impl AsRef<Path>) -> Self {
+        Self {
+            root: root.as_ref().to_path_buf(),
+            index: CacheIndex::new(),
+            dirty: false,
+        }
+    }
+
+    /// Wurzelverzeichnis dieses Caches.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Entfernt Indexeinträge, deren Bilddatei fehlt.
     ///
     /// Kann nach einem Absturz mitten im Schreiben auftreten. Ohne diesen

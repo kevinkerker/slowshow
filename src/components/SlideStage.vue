@@ -83,6 +83,7 @@ onBeforeUnmount(() => {
 })
 
 const zoomed = computed(() => (props.stageTransform?.scale ?? 1) > 1.001)
+const uncropped = computed(() => Boolean(props.stageTransform?.uncropped))
 
 const transformStyle = computed(() => {
   const t = props.stageTransform
@@ -196,7 +197,19 @@ function useBlurredBackdrop(layer: Layer, index: number, id: string): boolean {
   return cropLoss > 0.35
 }
 
-function focalStyle(id: string) {
+function effectiveFitMode(layer: Layer, index: number, id: string): FitMode {
+  if (useBlurredBackdrop(layer, index, id)) return 'contain'
+  if (index === front.value && uncropped.value) return 'contain'
+  return props.fitMode
+}
+
+function focalStyle(id: string, centered = false) {
+  if (centered) {
+    return {
+      objectPosition: '50% 50%',
+      transformOrigin: '50% 50%',
+    }
+  }
   const fp = props.focalPoints?.[id] ?? lastFocal.value[id]
   const x = fp ? Math.round(fp.x * 1000) / 10 : 50
   const y = fp ? Math.round(fp.y * 1000) / 10 : 50
@@ -314,7 +327,7 @@ function idsOf(slide: Slide | null): string[] {
               ref="videoRefs"
               :data-layer="index"
               class="photo"
-              :class="props.fitMode"
+              :class="index === front && uncropped ? 'contain' : props.fitMode"
               :src="videoUrl(id)"
               :poster="TRANSPARENT_POSTER"
               :muted="index !== front || (props.muted ?? true)"
@@ -340,14 +353,14 @@ function idsOf(slide: Slide | null): string[] {
               <img
                 class="photo"
                 :class="[
-                  useBlurredBackdrop(layer, index, id) ? 'contain' : props.fitMode,
+                  effectiveFitMode(layer, index, id),
                   {
                     'over-backdrop': useBlurredBackdrop(layer, index, id),
-                    'ken-burns': props.kenBurns && !zoomed,
+                    'ken-burns': props.kenBurns && !zoomed && !uncropped,
                     'ken-burns-paused': props.playing === false,
                   },
                 ]"
-                :style="focalStyle(id)"
+                :style="focalStyle(id, index === front && uncropped)"
                 :src="urlFor(id)"
                 alt=""
                 decoding="async"

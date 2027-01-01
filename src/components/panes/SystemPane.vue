@@ -3,17 +3,27 @@
  * Cache, Sprache, Smart-Home-Ansicht, Heimnetz-Steuerung und
  * Konfigurationsdateien (FA-27, FA-31, FA-43, FA-45, FA-46, FA-55, NF-09, NF-12).
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { useI18n } from 'vue-i18n'
 import SettingRow from '../SettingRow.vue'
 import SsButton from '../SsButton.vue'
 import SsFeedback from '../SsFeedback.vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
+import LicensesModal from '../LicensesModal.vue'
 import WhatsNewModal from '../WhatsNewModal.vue'
 import { confirmAction } from '@/composables/useConfirm'
 import { useFeedback } from '@/composables/useFeedback'
 import * as api from '@/lib/api'
+import {
+  CACHE_STEP_GB,
+  MIN_CACHE_GB,
+  activeVolume,
+  bytesToSliderGb,
+  computeMaxCacheGb,
+  formatCacheGb,
+  sliderGbToBytes,
+} from '@/lib/cacheStorage'
 import { getCurrentReleaseNotes } from '@/lib/whatsNew'
 import { useConfigStore } from '@/stores/config'
 import { formatBytes } from '@/lib/format'
@@ -24,9 +34,12 @@ import { CORNERS, timeoutChoices, timeoutLabel, urlWasRejected } from '@/lib/sma
 import {
   EVENTS,
   type ButtonCorner,
+  type CacheMoveProgress,
+  type CacheStorageStatus,
   type DatabaseCheck,
   type MqttStatus,
   type StorageBreakdown,
+  type StorageVolume,
 } from '@/lib/types'
 
 const { t } = useI18n()
@@ -46,6 +59,12 @@ const dbFeedback = useFeedback()
 const reportFeedback = useFeedback()
 const copyFeedback = useFeedback()
 const smartHomeFeedback = useFeedback()
+const storageFeedback = useFeedback()
+
+const storageStatus = ref<CacheStorageStatus | null>(null)
+const storageBusy = ref(false)
+const moveProgress = ref<CacheMoveProgress | null>(null)
+let unlistenCacheMove: UnlistenFn | null = null
 
 const mqttPassword = ref('')
 const mqttHasPassword = ref(false)
@@ -74,20 +93,26 @@ let unlistenMqtt: UnlistenFn | null = null
  */
 const version = ref('')
 const showWhatsNew = ref(false)
+const showLicenses = ref(false)
 const manualWhatsNewReleases = computed(() => getCurrentReleaseNotes(version.value))
 
 onMounted(async () => {
   void loadBreakdown()
+  void loadStorageStatus()
   version.value = await api.appVersion().catch(() => '')
   mqttHasPassword.value = await api.hasMqttPassword().catch(() => false)
   mqtt.value = await api.mqttStatus().catch(() => mqtt.value)
   unlistenMqtt = await listen<MqttStatus>(EVENTS.mqtt, (e) => {
     mqtt.value = e.payload
   })
+  unlistenCacheMove = await listen<CacheMoveProgress>(EVENTS.cacheMove, (e) => {
+    moveProgress.value = e.payload
+  })
 })
 
 onBeforeUnmount(() => {
   unlistenMqtt?.()
+  unlistenCacheMove?.()
 })
 
 async function reconnectMqtt() {
@@ -117,9 +142,105 @@ async function saveMqttPassword() {
 const cfg = computed(() => store.config)
 const locale = computed(() => localeTag(cfg.value?.language ?? 'auto'))
 
-/** Cachegrößen in Gigabyte — der Standard aus FA-27 ist 2 GB. */
-const CACHE_SIZES_GB = [0.5, 1, 2, 4, 8, 16]
 const LANGUAGES: Language[] = ['auto', 'de', 'en']
+
+// ── Cache-Größe & Speicherort (E-99) ─────────────────────────────────────────
+
+const currentVolume = computed(() => activeVolume(storageStatus.value))
+const maxCacheGb = computed(() =>
+  computeMaxCacheGb(
+    currentVolume.value,
+    storageStatus.value?.cacheBytes ?? store.stats?.bytes ?? 0,
+  ),
+)
+const sliderGb = ref(2)
+
+watch(
+  [() => cfg.value?.cache.maxBytes, maxCacheGb],
+  ([bytes, maxGb]) => {
+    if (typeof bytes === 'number') {
+      sliderGb.value = bytesToSliderGb(bytes, maxGb)
+    }
+  },
+  { immediate: true },
+)
+
+const showStorageLocation = computed(
+  () => (storageStatus.value?.volumes.length ?? 0) > 1 || Boolean(storageStatus.value?.missingSd),
+)
+
+const movePercent = computed(() => {
+  const p = moveProgress.value
+  if (!p || p.totalBytes <= 0) return 0
+  return Math.min(100, Math.round((p.copiedBytes / p.totalBytes) * 100))
+})
+
+function volumeLabel(vol: StorageVolume): string {
+  return vol.id === 'device' ? t('system.storageDevice') : vol.label
+}
+
+async function loadStorageStatus() {
+  storageStatus.value = await api.cacheStorageStatus().catch(() => null)
+}
+
+function onCacheSizeInput(event: Event) {
+  sliderGb.value = Number((event.target as HTMLInputElement).value)
+}
+
+async function onCacheSizeCommit(event: Event) {
+  const gb = Number((event.target as HTMLInputElement).value)
+  sliderGb.value = gb
+  await store.patch((d) => (d.cache.maxBytes = sliderGbToBytes(gb)))
+}
+
+async function selectVolume(vol: StorageVolume) {
+  if (!storageStatus.value || storageBusy.value || !vol.ready) return
+  if (vol.id === storageStatus.value.currentVolumeId && !storageStatus.value.missingSd) return
+
+  const target = volumeLabel(vol)
+  const go = await confirmAction(
+    t('system.storageMoveTitle'),
+    t('system.storageMoveBody', { target }),
+    t('system.storageMoveConfirm'),
+  )
+  if (!go) return
+
+  storageBusy.value = true
+  moveProgress.value = { copiedBytes: 0, totalBytes: 0, copiedFiles: 0, totalFiles: 0 }
+  storageFeedback.clear()
+  try {
+    storageStatus.value = await api.moveCacheStorage(vol.id)
+    await store.refreshStats()
+    await loadBreakdown()
+    storageFeedback.ok(t('system.storageMoved', { target }))
+  } catch (e) {
+    storageFeedback.error(message(e))
+    await loadStorageStatus()
+  } finally {
+    storageBusy.value = false
+    moveProgress.value = null
+  }
+}
+
+async function cancelMove() {
+  await api.cancelCacheMove().catch(() => {})
+}
+
+async function switchToDevice() {
+  if (storageBusy.value) return
+  storageBusy.value = true
+  storageFeedback.clear()
+  try {
+    storageStatus.value = await api.switchMissingSdToDevice()
+    await store.refreshStats()
+    await loadBreakdown()
+    storageFeedback.ok(t('system.storageSwitchedToDevice'))
+  } catch (e) {
+    storageFeedback.error(message(e))
+  } finally {
+    storageBusy.value = false
+  }
+}
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
@@ -321,16 +442,101 @@ async function importConfig() {
       </div>
 
       <SettingRow :label="t('system.cacheSize')" :hint="t('system.cacheHint')">
-        <select
-          :value="cfg.cache.maxBytes"
-          class="narrow"
-          @change="store.patch((d) => (d.cache.maxBytes = Number(($event.target as HTMLSelectElement).value)))"
-        >
-          <option v-for="gb in CACHE_SIZES_GB" :key="gb" :value="Math.round(gb * 1024 * 1024 * 1024)">
-            {{ gb < 1 ? `${gb * 1024} MB` : `${gb} GB` }}
-          </option>
-        </select>
+        <div class="cache-size-control">
+          <div class="slider">
+            <input
+              type="range"
+              :min="MIN_CACHE_GB"
+              :max="maxCacheGb"
+              :step="CACHE_STEP_GB"
+              :value="sliderGb"
+              :disabled="storageBusy"
+              aria-label="cache-size"
+              @input="onCacheSizeInput"
+              @change="onCacheSizeCommit"
+            />
+            <span class="value">{{ formatCacheGb(sliderGb, locale) }}</span>
+          </div>
+          <span v-if="currentVolume && currentVolume.totalBytes > 0" class="dim volume-space">
+            {{
+              t('system.cacheVolumeSpace', {
+                free: formatBytes(currentVolume.freeBytes, locale),
+                total: formatBytes(currentVolume.totalBytes, locale),
+              })
+            }}
+          </span>
+        </div>
       </SettingRow>
+
+      <div v-if="showStorageLocation && storageStatus" class="storage-location">
+        <SettingRow
+          :label="t('system.storageLocation')"
+          :hint="t('system.storageLocationHint')"
+          stacked
+        >
+          <div v-if="storageStatus.missingSd" class="missing-sd-banner" role="alert">
+            <div class="missing-sd-text">
+              <strong>{{ t('system.storageMissingSdTitle') }}</strong>
+              <p>{{ t('system.storageMissingSdBody') }}</p>
+            </div>
+            <SsButton variant="secondary" :busy="storageBusy" @click="switchToDevice">
+              {{ t('system.storageSwitchToDevice') }}
+            </SsButton>
+          </div>
+
+          <div class="volume-cards">
+            <button
+              v-for="vol in storageStatus.volumes"
+              :key="vol.id"
+              type="button"
+              class="volume-card"
+              :class="{
+                active: vol.id === storageStatus.currentVolumeId && !storageStatus.missingSd,
+              }"
+              :disabled="
+                storageBusy ||
+                !vol.ready ||
+                (vol.id === storageStatus.currentVolumeId && !storageStatus.missingSd)
+              "
+              @click="selectVolume(vol)"
+            >
+              <span class="volume-name">{{ volumeLabel(vol) }}</span>
+              <span class="volume-meta">
+                <template v-if="!vol.ready">{{ t('system.storageUnavailable') }}</template>
+                <template v-else-if="vol.totalBytes > 0">
+                  {{
+                    t('system.cacheVolumeSpace', {
+                      free: formatBytes(vol.freeBytes, locale),
+                      total: formatBytes(vol.totalBytes, locale),
+                    })
+                  }}
+                </template>
+              </span>
+            </button>
+          </div>
+
+          <div v-if="storageBusy && moveProgress" class="move-progress">
+            <div class="move-progress-head">
+              <span class="dim">
+                {{
+                  t('system.storageMoving', {
+                    copied: formatBytes(moveProgress.copiedBytes, locale),
+                    total: formatBytes(moveProgress.totalBytes, locale),
+                    files: moveProgress.copiedFiles,
+                    totalFiles: moveProgress.totalFiles,
+                  })
+                }}
+              </span>
+              <SsButton variant="secondary" @click="cancelMove">
+                {{ t('common.cancel') }}
+              </SsButton>
+            </div>
+            <progress class="move-bar" :value="movePercent" max="100" />
+          </div>
+
+          <SsFeedback :feedback="storageFeedback.feedback.value" />
+        </SettingRow>
+      </div>
 
       <SettingRow :label="t('system.prefetch')" :hint="t('system.prefetchHint')">
         <div class="slider">
@@ -709,7 +915,12 @@ async function importConfig() {
           {{ t('whatsNew.button') }}
         </SsButton>
       </div>
-      <p class="dim">{{ t('system.license') }}</p>
+      <div class="version-row">
+        <p class="dim">{{ t('system.license') }}</p>
+        <SsButton variant="link" @click="showLicenses = true">
+          {{ t('licenses.button') }}
+        </SsButton>
+      </div>
     </section>
 
     <WhatsNewModal
@@ -717,6 +928,8 @@ async function importConfig() {
       :releases="manualWhatsNewReleases"
       @close="showWhatsNew = false"
     />
+
+    <LicensesModal v-if="showLicenses" @close="showLicenses = false" />
   </div>
 </template>
 
@@ -867,6 +1080,104 @@ section > .ss-label {
   color: var(--ss-text-dim);
   min-width: 48px;
   font-variant-numeric: tabular-nums;
+}
+
+.cache-size-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.volume-space {
+  font-size: var(--ss-fs-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.missing-sd-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ss-space-2);
+  padding: 12px 14px;
+  margin-bottom: var(--ss-space-2);
+  border: 1px solid var(--ss-error);
+  border-radius: var(--ss-radius-md);
+  background: color-mix(in srgb, var(--ss-error) 10%, transparent);
+}
+
+.missing-sd-text strong {
+  display: block;
+  color: var(--ss-error);
+  margin-bottom: 2px;
+}
+
+.missing-sd-text p {
+  margin: 0;
+  font-size: var(--ss-fs-s);
+  color: var(--ss-text-body);
+}
+
+.volume-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ss-space-1);
+}
+
+.volume-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 180px;
+  padding: 10px 14px;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-md);
+  background: var(--ss-surface);
+  color: var(--ss-text-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.volume-card.active {
+  border-color: var(--ss-accent);
+  background: color-mix(in srgb, var(--ss-accent) 12%, var(--ss-surface));
+}
+
+.volume-card:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.volume-name {
+  font-weight: 600;
+  font-size: var(--ss-fs-m);
+}
+
+.volume-meta {
+  font-size: var(--ss-fs-s);
+  color: var(--ss-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.move-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: var(--ss-space-2);
+}
+
+.move-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ss-space-2);
+}
+
+.move-bar {
+  width: 100%;
+  height: 8px;
 }
 
 .buttons {

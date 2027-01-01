@@ -94,6 +94,15 @@ Schriftdateien unter derselben Lizenz weitergegeben und nicht verändert unter
 ihrem Originalnamen vertrieben werden — beides ist eingehalten, die Dateien
 sind unverändert.
 
+## Daten, Modelle & Android-Bibliotheken
+
+| Komponente | Lizenz | Herkunft |
+|---|---|---|
+| GeoNames (cities1000 via reverse_geocoder) | CC-BY-4.0 | https://www.geonames.org/ |
+| UltraFace-320 (version-RFB-320.onnx) | MIT | https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB |
+| AndroidX Core / AppCompat / WebKit / Activity | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| Kotlin Standard Library | Apache-2.0 | https://github.com/JetBrains/kotlin |
+
 ## Rust (`aarch64-linux-android`)
 
 | Paket | Version | Lizenz |

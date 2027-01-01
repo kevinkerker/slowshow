@@ -472,6 +472,34 @@ export interface CacheStats {
   thumbBytes: number
 }
 
+/** Ein verfügbarer Datenträger für den Bild-Cache (E-99). */
+export interface StorageVolume {
+  id: string
+  path: string
+  removable: boolean
+  ready: boolean
+  label: string
+  freeBytes: number
+  totalBytes: number
+}
+
+/** Zustand des Cache-Speicherorts (E-99). */
+export interface CacheStorageStatus {
+  currentVolumeId: string
+  missingSd: boolean
+  moving: boolean
+  cacheBytes: number
+  volumes: StorageVolume[]
+}
+
+/** Fortschritt beim Umzug des Bild-Caches (E-99). */
+export interface CacheMoveProgress {
+  copiedBytes: number
+  totalBytes: number
+  copiedFiles: number
+  totalFiles: number
+}
+
 /** Anzeigezustand aus dem Zeitplan (FA-52–54). */
 export interface DisplayState {
   slideshowActive: boolean
@@ -535,6 +563,8 @@ export const EVENTS = {
   liveFrame: 'slowshow://live-frame',
   /** Die Smart-Home-Ansicht ist zu, die Diashow läuft weiter (FA-46). */
   smartHomeClosed: 'slowshow://smart-home-closed',
+  /** Fortschritt beim Umzug des Bild-Caches (E-99). */
+  cacheMove: 'slowshow://cache-move',
 } as const
 
 /**

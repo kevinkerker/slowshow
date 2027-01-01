@@ -46,6 +46,23 @@ function setup(config: AppConfig = CONFIG) {
 beforeEach(() => {
   vi.restoreAllMocks()
   vi.spyOn(api, 'storageBreakdown').mockResolvedValue({ byYear: [], bySender: [] })
+  vi.spyOn(api, 'cacheStorageStatus').mockResolvedValue({
+    currentVolumeId: 'device',
+    missingSd: false,
+    moving: false,
+    cacheBytes: 512 * 1024 * 1024,
+    volumes: [
+      {
+        id: 'device',
+        path: '/data/files',
+        removable: false,
+        ready: true,
+        label: 'Internal',
+        freeBytes: 10 * 1024 * 1024 * 1024,
+        totalBytes: 32 * 1024 * 1024 * 1024,
+      },
+    ],
+  })
   vi.spyOn(api, 'hasMqttPassword').mockResolvedValue(false)
   vi.spyOn(api, 'mqttStatus').mockResolvedValue({ connected: false, lastError: null } as never)
   vi.spyOn(api, 'appVersion').mockResolvedValue('1.0.0')
@@ -338,5 +355,146 @@ describe('System', () => {
     const labels = w.findAll('.row .label').map((l) => l.text())
     expect(labels).toContain('Sprache')
     expect(labels).not.toContain('Einstellungen schützen')
+  })
+})
+
+describe('Cache-Schieberegler & Speicherort (E-99)', () => {
+  const GIB = 1024 * 1024 * 1024
+
+  it('zeigt den dynamischen Cache-Größen-Schieberegler samt Frei/Gesamt-Anzeige', async () => {
+    const w = setup()
+    await vi.waitFor(() => expect(w.text()).toContain('frei von'))
+    const slider = w.get('input[aria-label="cache-size"]')
+    expect(slider.attributes('min')).toBe('0.5')
+    // 0.5 GB cache + 10 GB free - 0.5 GB reserve = 10 GB
+    expect(slider.attributes('max')).toBe('10')
+    expect(w.find('.storage-location').exists()).toBe(false)
+  })
+
+  it('zeigt den Speicherort-Bereich mit SD-Karte und fragt vor dem Wechsel nach', async () => {
+    vi.spyOn(api, 'cacheStorageStatus').mockResolvedValue({
+      currentVolumeId: 'device',
+      missingSd: false,
+      moving: false,
+      cacheBytes: 1 * GIB,
+      volumes: [
+        {
+          id: 'device',
+          path: '/data/files',
+          removable: false,
+          ready: true,
+          label: 'Internal',
+          freeBytes: 8 * GIB,
+          totalBytes: 32 * GIB,
+        },
+        {
+          id: 'SD-1',
+          path: '/storage/SD-1/files',
+          removable: true,
+          ready: true,
+          label: 'SanDisk SD',
+          freeBytes: 40 * GIB,
+          totalBytes: 64 * GIB,
+        },
+      ],
+    })
+    const moveSpy = vi.spyOn(api, 'moveCacheStorage').mockResolvedValue({
+      currentVolumeId: 'SD-1',
+      missingSd: false,
+      moving: false,
+      cacheBytes: 1 * GIB,
+      volumes: [
+        {
+          id: 'device',
+          path: '/data/files',
+          removable: false,
+          ready: true,
+          label: 'Internal',
+          freeBytes: 9 * GIB,
+          totalBytes: 32 * GIB,
+        },
+        {
+          id: 'SD-1',
+          path: '/storage/SD-1/files',
+          removable: true,
+          ready: true,
+          label: 'SanDisk SD',
+          freeBytes: 39 * GIB,
+          totalBytes: 64 * GIB,
+        },
+      ],
+    })
+    vi.spyOn(api, 'cacheStats').mockResolvedValue({
+      images: 10,
+      bytes: 1 * GIB,
+      maxBytes: 2 * GIB,
+      excluded: 0,
+      thumbBytes: 0,
+    })
+    vi.spyOn(api, 'sourceCounts').mockResolvedValue({})
+    vi.spyOn(api, 'sourceVideoCounts').mockResolvedValue({})
+
+    const w = setup()
+    await vi.waitFor(() => expect(w.find('.storage-location').exists()).toBe(true))
+    expect(w.text()).toContain('SanDisk SD')
+
+    const sdCardBtn = w.findAll('.volume-card').find((b) => b.text().includes('SanDisk SD'))!
+    await sdCardBtn.trigger('click')
+    await vi.waitFor(() => expect(confirmRequest.value).toBeTruthy())
+    expect(moveSpy).not.toHaveBeenCalled()
+
+    settle('confirm')
+    await vi.waitFor(() => expect(moveSpy).toHaveBeenCalledWith('SD-1'))
+  })
+
+  it('zeigt Warnbanner bei fehlender SD-Karte und erlaubt Wechsel auf Gerät', async () => {
+    vi.spyOn(api, 'cacheStorageStatus').mockResolvedValue({
+      currentVolumeId: 'SD-GONE',
+      missingSd: true,
+      moving: false,
+      cacheBytes: 0,
+      volumes: [
+        {
+          id: 'device',
+          path: '/data/files',
+          removable: false,
+          ready: true,
+          label: 'Internal',
+          freeBytes: 12 * GIB,
+          totalBytes: 32 * GIB,
+        },
+      ],
+    })
+    const switchSpy = vi.spyOn(api, 'switchMissingSdToDevice').mockResolvedValue({
+      currentVolumeId: 'device',
+      missingSd: false,
+      moving: false,
+      cacheBytes: 0,
+      volumes: [
+        {
+          id: 'device',
+          path: '/data/files',
+          removable: false,
+          ready: true,
+          label: 'Internal',
+          freeBytes: 12 * GIB,
+          totalBytes: 32 * GIB,
+        },
+      ],
+    })
+    vi.spyOn(api, 'cacheStats').mockResolvedValue({
+      images: 0,
+      bytes: 0,
+      maxBytes: 2 * GIB,
+      excluded: 0,
+      thumbBytes: 0,
+    })
+    vi.spyOn(api, 'sourceCounts').mockResolvedValue({})
+    vi.spyOn(api, 'sourceVideoCounts').mockResolvedValue({})
+
+    const w = setup()
+    await vi.waitFor(() => expect(w.text()).toContain('SD-Karte nicht gefunden'))
+    await button(w, 'Auf Gerät wechseln').trigger('click')
+    await vi.waitFor(() => expect(switchSpy).toHaveBeenCalled())
   })
 })

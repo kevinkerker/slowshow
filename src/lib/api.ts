@@ -13,6 +13,7 @@ import type {
   AppConfig,
   CacheEntry,
   CacheStats,
+  CacheStorageStatus,
   DisplayState,
   FilterFacets,
   ImageFilter,
@@ -215,6 +216,21 @@ export const rotateImage = (id: string): Promise<CacheEntry> => invoke('rotate_i
 
 export const cacheStats = (): Promise<CacheStats> => invoke('cache_stats')
 
+/** Aktueller Speicherort und verfügbare Datenträger für den Bild-Cache (E-99). */
+export const cacheStorageStatus = (): Promise<CacheStorageStatus> =>
+  invoke('cache_storage_status')
+
+/** Zieht den Bild-Cache auf einen anderen Datenträger um (E-99). */
+export const moveCacheStorage = (volumeId: string): Promise<CacheStorageStatus> =>
+  invoke('move_cache_storage', { volumeId })
+
+/** Bricht einen laufenden Cache-Umzug ab (E-99). */
+export const cancelCacheMove = (): Promise<void> => invoke('cancel_cache_move')
+
+/** Wechselt bei fehlender SD-Karte zurück auf den internen Speicher (E-99). */
+export const switchMissingSdToDevice = (): Promise<CacheStorageStatus> =>
+  invoke('switch_missing_sd_to_device')
+
 export const sourceCounts = (): Promise<Record<string, number>> => invoke('source_counts')
 export const sourceVideoCounts = (): Promise<Record<string, number>> =>
   invoke('source_video_counts')
@@ -402,3 +418,6 @@ export const syncNow = (sourceId?: string): Promise<SyncReport[]> =>
 
 /** Setzt Delta-Markierungen für Bilder ohne GPS zurück und stößt Sync an (E-89). */
 export const rescanMetadata = (): Promise<number> => invoke('rescan_metadata')
+
+/** Öffnet eine `geo:`-URI in einer installierten Karten-App auf Android (E-100). */
+export const openGeoUri = (uri: string): Promise<boolean> => invoke('open_geo_uri', { uri })

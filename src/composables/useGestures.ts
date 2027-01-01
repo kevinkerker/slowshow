@@ -51,6 +51,10 @@ export const ZOOM_MIN = 1
 export const ZOOM_MAX = 4
 /** Darunter schnappt der Zoom beim Loslassen wieder auf 1× zurück (E-84). */
 export const ZOOM_SNAP_RESET = 1.2
+/** Subtiles Gummiband-Minimum beim Herauszoomen aus „Ausfüllen“ (E-101). */
+export const ZOOM_OUT_FEEDBACK_MIN = 0.82
+/** Schwelle, ab der Pinch-Out das unbeschnittene Bild aufdeckt (E-101). */
+export const ZOOM_OUT_TRIGGER = 0.88
 /** Inaktivitätszeit bis zum automatischen Zoom-Reset (E-84). */
 export const ZOOM_RESET_MS = 15_000
 
@@ -65,13 +69,15 @@ export const SIDE_ZONE_FRACTION = 1 / 3
 
 export type TapZone = 'left' | 'center' | 'right'
 
-/** Transformationszustand für Drag-Versatz (E-82) und Pinch-to-Zoom (E-84). */
+/** Transformationszustand für Drag-Versatz (E-82), Pinch-to-Zoom (E-84) und Pinch-Out (E-101). */
 export interface StageTransform {
   scale: number
   x: number
   y: number
   /** `true`, solange ein Finger aktiv zieht — dann ohne CSS-Übergang. */
   active: boolean
+  /** `true`, wenn per Pinch-Out temporär das unbeschnittene Originalbild gezeigt wird (E-101). */
+  uncropped?: boolean
 }
 
 export const IDENTITY_TRANSFORM: StageTransform = {
@@ -150,6 +156,8 @@ export interface GestureHandlers {
   canBrightness?: () => boolean
   /** Darf Pinch-to-Zoom starten? (z. B. nur im aktiven Zustand mit Bildern) */
   canZoom?: () => boolean
+  /** Darf Pinch-Out das unbeschnittene Originalbild aufdecken (nur bei `fitMode === 'cover'`, E-101)? */
+  canUnzoom?: () => boolean
   /** Zeitquelle für Flick-Erkennung (Standard `Date.now`, in Tests überschreibbar). */
   now?: () => number
 }
@@ -170,6 +178,7 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
   const now = handlers.now ?? (() => Date.now())
   const canBrightness = handlers.canBrightness ?? (() => true)
   const canZoom = handlers.canZoom ?? (() => true)
+  const canUnzoom = handlers.canUnzoom ?? (() => false)
 
   const pointers = new Map<number, Point>()
   let mode: Mode = 'idle'
@@ -185,10 +194,12 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
   // Vertikaler Helligkeits-Wisch (E-83)
   let lastBrightnessDelta = 0
 
-  // Pinch-to-Zoom & Pan (E-84)
+  // Pinch-to-Zoom & Pan (E-84) + Pinch-Out (E-101)
   let zoomScale = 1
   let zoomX = 0
   let zoomY = 0
+  let uncropped = false
+  let pinchStartedUncropped = false
   let pinchWasActive = false
   let pinchStartDist = 1
   let pinchStartMid: Point = { x: 0, y: 0 }
@@ -210,21 +221,26 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
   }
 
   function emitTransform(active: boolean) {
-    handlers.onTransform?.({ scale: zoomScale, x: zoomX, y: zoomY, active })
+    handlers.onTransform?.(
+      uncropped
+        ? { scale: zoomScale, x: zoomX, y: zoomY, active, uncropped: true }
+        : { scale: zoomScale, x: zoomX, y: zoomY, active },
+    )
   }
 
   function resetZoomInternal() {
     clearZoomResetTimer()
-    if (zoomScale === 1 && zoomX === 0 && zoomY === 0) return
+    if (zoomScale === 1 && zoomX === 0 && zoomY === 0 && !uncropped) return
     zoomScale = 1
     zoomX = 0
     zoomY = 0
+    uncropped = false
     emitTransform(false)
   }
 
   function scheduleZoomReset() {
     clearZoomResetTimer()
-    if (zoomScale <= 1) return
+    if (zoomScale <= 1 && !uncropped) return
     zoomResetTimer = setTimeout(() => {
       if (pointers.size === 0) {
         resetZoomInternal()
@@ -233,6 +249,23 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
   }
 
   function finishZoomGesture() {
+    if (!uncropped && canUnzoom() && zoomScale <= ZOOM_OUT_TRIGGER) {
+      uncropped = true
+      zoomScale = 1
+      zoomX = 0
+      zoomY = 0
+      emitTransform(false)
+      scheduleZoomReset()
+      return
+    }
+    if (uncropped) {
+      zoomScale = 1
+      zoomX = 0
+      zoomY = 0
+      emitTransform(false)
+      scheduleZoomReset()
+      return
+    }
     if (zoomScale <= ZOOM_SNAP_RESET) {
       zoomScale = 1
       zoomX = 0
@@ -266,6 +299,7 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
     pinchStartScale = zoomScale
     pinchStartX = zoomX
     pinchStartY = zoomY
+    pinchStartedUncropped = uncropped
     pinchMoved = zoomScale > 1
     if (pinchMoved) emitTransform(true)
   }
@@ -319,7 +353,25 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
           return
         }
         pinchMoved = true
-        const nextScale = clamp(pinchStartScale * (d / pinchStartDist), ZOOM_MIN, ZOOM_MAX)
+        if (pinchStartedUncropped) {
+          if (d > pinchStartDist + PINCH_ACTIVATION_PX) {
+            uncropped = false
+            pinchStartedUncropped = false
+            pinchStartDist = Math.max(1, d)
+            pinchStartMid = m
+            pinchStartScale = 1
+            pinchStartX = 0
+            pinchStartY = 0
+            zoomScale = 1
+            zoomX = 0
+            zoomY = 0
+            emitTransform(true)
+          }
+          return
+        }
+        const rawScale = pinchStartScale * (d / pinchStartDist)
+        const minScale = pinchStartScale <= 1 && canUnzoom() ? ZOOM_OUT_FEEDBACK_MIN : ZOOM_MIN
+        const nextScale = clamp(rawScale, minScale, ZOOM_MAX)
         const rawX = pinchStartX + (m.x - pinchStartMid.x)
         const rawY = pinchStartY + (m.y - pinchStartMid.y)
         const clamped = clampPan(nextScale, rawX, rawY, width, height)
@@ -424,7 +476,7 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
 
       if (mode === 'ignored') {
         if (pointers.size === 0) {
-          if (pinchWasActive || zoomScale > 1) {
+          if (pinchWasActive || zoomScale > 1 || uncropped) {
             pinchWasActive = false
             finishZoomGesture()
           }
@@ -472,7 +524,7 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
       // Abdriften am Ende den Wisch nicht mehr ab.
       const horizontalOk = wasDragX || Math.abs(dx) > Math.abs(dy)
       if ((Math.abs(dx) >= SWIPE_THRESHOLD_PX || isFlick) && horizontalOk) {
-        if (zoomScale > 1) resetZoomInternal()
+        if (zoomScale > 1 || uncropped) resetZoomInternal()
         if (dx < 0) handlers.onSwipeLeft()
         else handlers.onSwipeRight()
         return
@@ -503,7 +555,7 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
       }
       abortSingleFingerMode()
       if (wasDragX && Math.abs(dragDx) >= SWIPE_THRESHOLD_PX) {
-        if (zoomScale > 1) resetZoomInternal()
+        if (zoomScale > 1 || uncropped) resetZoomInternal()
         mode = 'idle'
         primaryId = null
         longPressFired = false
@@ -511,7 +563,7 @@ export function createGestureRecognizer(handlers: GestureHandlers): GestureState
         else handlers.onSwipeRight()
         return
       }
-      if (zoomScale > 1) finishZoomGesture()
+      if (zoomScale > 1 || uncropped) finishZoomGesture()
       mode = 'idle'
       primaryId = null
       longPressFired = false

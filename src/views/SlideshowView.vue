@@ -296,6 +296,7 @@ const stageTransform = ref<StageTransform>({ ...IDENTITY_TRANSFORM })
 function syncZoomSuspended() {
   show.setZoomSuspended(
     stageTransform.value.scale > 1.001 ||
+      Boolean(stageTransform.value.uncropped) ||
       mapEntry.value !== null ||
       momentPreviewIndex.value !== null ||
       momentOpen.value ||
@@ -596,8 +597,9 @@ const gestures = createGestureRecognizer({
     flash(t('slideshow.brightnessLevel', { level: brightnessCurrent }))
   },
 
-  // Temporärer Pinch-to-Zoom 1×–4× mit Auto-Reset (E-84).
+  // Temporärer Pinch-to-Zoom 1×–4× (E-84) und Pinch-Out auf Originalbild (E-101).
   canZoom: () => show.hasImages && active.value,
+  canUnzoom: () => cfg.value?.fitMode === 'cover' && show.hasImages && active.value,
   onTransform: (tr) => {
     stageTransform.value = tr
     syncZoomSuspended()

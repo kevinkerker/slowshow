@@ -270,6 +270,124 @@ pub fn cache_stats(state: State<'_, AppState>) -> CacheStats {
         })
 }
 
+/// Aktueller Speicherort und verfügbare Datenträger für den Bild-Cache (E-99).
+#[tauri::command]
+pub fn cache_storage_status(state: State<'_, AppState>) -> crate::storage::CacheStorageStatus {
+    state.cache_storage_status()
+}
+
+/// Setzt `cache_moving` beim Verlassen des Scopes sicher wieder zurück.
+struct CacheMoveGuard(AppHandle);
+
+impl Drop for CacheMoveGuard {
+    fn drop(&mut self) {
+        self.0.state::<AppState>().finish_cache_move();
+    }
+}
+
+/// Zieht den Bild-Cache auf einen anderen Datenträger um (E-99).
+///
+/// Kopiert zuerst vollständig ins Ziel (abbrechbar), schaltet erst bei 100 %
+/// Erfolg `cache-location.json` und `AppState.cache` um und entfernt danach
+/// das alte Verzeichnis.
+#[tauri::command]
+pub async fn move_cache_storage(
+    app: AppHandle,
+    volume_id: String,
+) -> Res<crate::storage::CacheStorageStatus> {
+    let state = app.state::<AppState>();
+    if state.is_syncing() {
+        return Err("Abgleich läuft — bitte warten, bis er abgeschlossen ist".into());
+    }
+    if state.is_missing_sd() {
+        return Err("SD-Karte nicht gefunden — bitte zuerst auf Gerät wechseln".into());
+    }
+    if volume_id == state.current_volume_id() {
+        return Ok(state.cache_storage_status());
+    }
+
+    let volumes = crate::storage::list_volumes(state.data_dir());
+    let target = volumes
+        .into_iter()
+        .find(|v| v.id == volume_id)
+        .ok_or_else(|| format!("Unbekannter Speicherort: {volume_id}"))?;
+    if !target.ready {
+        return Err("Gewählter Speicherort ist nicht bereit".into());
+    }
+
+    let cancel = state.start_cache_move()?;
+    let _guard = CacheMoveGuard(app.clone());
+
+    let (from_dir, needed_bytes) = {
+        let mut cache = state.cache.lock().map_err(|_| "Cache gesperrt")?;
+        cache.flush().map_err(|e| e.to_string())?;
+        let st = cache.stats(0);
+        (cache.root().to_path_buf(), st.bytes + st.thumb_bytes)
+    };
+
+    if target.free_bytes > 0 && needed_bytes > target.free_bytes {
+        return Err("Nicht genügend freier Speicherplatz am Zielort".into());
+    }
+
+    let to_dir = target.cache_dir();
+    let copy_from = from_dir.clone();
+    let copy_to = to_dir.clone();
+    let progress_app = app.clone();
+
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::storage::copy_cache_tree(&copy_from, &copy_to, &cancel, |p| {
+            let _ = progress_app.emit(events::CACHE_MOVE, p);
+        })
+    })
+    .await
+    .map_err(|e| format!("Umzug fehlgeschlagen: {e}"))??;
+
+    let new_cache = crate::cache::Cache::open(&to_dir).map_err(|e| e.to_string())?;
+    crate::storage::save_location(
+        state.data_dir(),
+        &crate::storage::CacheLocationFile {
+            volume_id: target.id.clone(),
+            last_path: Some(to_dir.to_string_lossy().into_owned()),
+        },
+    )
+    .map_err(|e| e.to_string())?;
+
+    state.swap_cache(new_cache, target.id.clone(), false);
+
+    if from_dir != to_dir {
+        let old_dir = from_dir.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            if let Err(e) = std::fs::remove_dir_all(&old_dir) {
+                log::warn!(
+                    "Altes Cache-Verzeichnis {} nicht vollständig entfernt: {e}",
+                    old_dir.display()
+                );
+            }
+        })
+        .await;
+    }
+
+    let _ = app.emit(events::SLIDE, state.current_slide());
+    Ok(state.cache_storage_status())
+}
+
+/// Bricht einen laufenden Cache-Umzug ab (E-99).
+#[tauri::command]
+pub fn cancel_cache_move(state: State<'_, AppState>) {
+    state.cancel_cache_move();
+}
+
+/// Wechselt bei fehlender SD-Karte ausdrücklich zurück auf den internen Speicher (E-99).
+#[tauri::command]
+pub fn switch_missing_sd_to_device(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Res<crate::storage::CacheStorageStatus> {
+    let status = state.switch_missing_sd_to_device()?;
+    let _ = app.emit(events::SLIDE, state.current_slide());
+    Ok(status)
+}
+
 /// Setzt die eingestellte Ausrichtung am Fenster durch (E-26).
 ///
 /// Wird vom Frontend beim Start gerufen und **nicht** in `setup()`: Tauris
@@ -559,6 +677,16 @@ fn matches_image_filter(e: &CacheEntry, filter: ImageFilter) -> bool {
 #[tauri::command]
 pub async fn resync_mailbox(app: AppHandle, source_id: String) -> Res<usize> {
     use std::sync::atomic::Ordering;
+
+    {
+        let state = app.state::<AppState>();
+        if state.is_missing_sd() {
+            return Err("SD-Karte nicht gefunden — Abgleich pausiert".into());
+        }
+        if state.is_cache_moving() {
+            return Err("Cache-Umzug läuft — bitte warten".into());
+        }
+    }
 
     let (source, password, cfg) = {
         let state = app.state::<AppState>();
@@ -981,6 +1109,34 @@ pub fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Öffnet eine `geo:`-URI in einer installierten Karten-App auf Android (E-100).
+#[tauri::command]
+pub fn open_geo_uri(uri: String) -> Res<bool> {
+    if !uri.starts_with("geo:") {
+        return Err("Nur geo:-URIs sind erlaubt".into());
+    }
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::JValue;
+        let ok = crate::android_bridge::with_activity("openGeoUri", |env, activity| {
+            let j_uri = env.new_string(&uri)?;
+            let res = env.call_method(
+                activity,
+                "openGeoUri",
+                "(Ljava/lang/String;)Z",
+                &[JValue::Object(&j_uri)],
+            )?;
+            res.z()
+        })
+        .unwrap_or(false);
+        Ok(ok)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(false)
+    }
+}
+
 /// Meldet die Displaygroesse in echten Pixeln (NF-12, R-03).
 ///
 /// Wie die Ausrichtung von der Oberflaeche gemeldet: nur die WebView kennt
@@ -1388,6 +1544,12 @@ pub async fn sync_now(app: AppHandle, source_id: Option<String>) -> Res<Vec<Sync
 pub async fn rescan_metadata(app: AppHandle) -> Res<usize> {
     let count = {
         let state = app.state::<AppState>();
+        if state.is_missing_sd() {
+            return Err("SD-Karte nicht gefunden — Abgleich pausiert".into());
+        }
+        if state.is_cache_moving() {
+            return Err("Cache-Umzug läuft — bitte warten".into());
+        }
         let mut cache = state
             .cache
             .lock()
@@ -1427,6 +1589,26 @@ pub async fn run_sync(
     source_id: Option<String>,
     only_due: bool,
 ) -> Res<Vec<SyncReport>> {
+    {
+        let state = app.state::<AppState>();
+        if state.is_missing_sd() {
+            log::warn!("Sync blockiert: gewählte SD-Karte nicht gefunden");
+            return if only_due {
+                Ok(Vec::new())
+            } else {
+                Err("SD-Karte nicht gefunden — Abgleich pausiert".into())
+            };
+        }
+        if state.is_cache_moving() {
+            log::info!("Sync blockiert: Cache-Umzug läuft");
+            return if only_due {
+                Ok(Vec::new())
+            } else {
+                Err("Cache-Umzug läuft — bitte warten".into())
+            };
+        }
+    }
+
     let now = now_ts();
     let (sources, cfg) = {
         let state = app.state::<AppState>();

@@ -51,6 +51,8 @@ pub mod events {
     /// Die Smart-Home-Ansicht wurde geschlossen (FA-46): Timeout, Knopf,
     /// Zurück-Taste oder geleerte Adresse. Ohne Nutzlast.
     pub const SMART_HOME_CLOSED: &str = "slowshow://smart-home-closed";
+    /// Fortschritt beim Umzug des Bild-Caches zwischen Datenträgern (E-99).
+    pub const CACHE_MOVE: &str = "slowshow://cache-move";
 }
 
 /// Nutzlast von [`events::LIVE_FRAME`].
@@ -66,6 +68,16 @@ pub struct AppState {
     pub secrets: Mutex<SecretStore>,
     pub playlist: Mutex<Playlist>,
     config_store: ConfigStore,
+    /// Internes Datenverzeichnis der App (immer auf dem Gerät, E-99).
+    data_dir: PathBuf,
+    /// Kennung des aktuell gewählten Cache-Datenträgers (`"device"` oder SD-UUID, E-99).
+    current_volume_id: Mutex<String>,
+    /// Gewählte SD-Karte fehlt beim Start; Sync bleibt blockiert, interner Cache unberührt (E-99).
+    missing_sd: AtomicBool,
+    /// Läuft gerade ein Cache-Umzug zwischen Datenträgern (E-99)?
+    cache_moving: AtomicBool,
+    /// Abbruchsignal für den laufenden Cache-Umzug (E-99).
+    cache_move_cancel: Arc<AtomicBool>,
     /// Ablageort des Durchlaufs (E-29).
     playback_path: PathBuf,
     /// Protokoll der Postfach-Abrufe (Wartung F6).
@@ -211,9 +223,20 @@ impl AppState {
         let config_store = ConfigStore::new(data_dir).map_err(|e| e.to_string())?;
         let config = config_store.load();
 
-        let cache_dir = image_cache_dir(data_dir);
-        migrate_legacy_cache(data_dir, &cache_dir);
-        let cache = Cache::open(&cache_dir).map_err(|e| e.to_string())?;
+        let volumes = crate::storage::list_volumes(data_dir);
+        let (cache_dir, volume_id, missing_sd) =
+            crate::storage::resolve_cache_dir(data_dir, &volumes);
+        let cache = if missing_sd {
+            log::warn!(
+                "Gewählte SD-Karte ({volume_id}) nicht gefunden — interner Cache bleibt unberührt"
+            );
+            Cache::empty(&cache_dir)
+        } else {
+            if volume_id == crate::storage::DEVICE_VOLUME_ID {
+                migrate_legacy_cache(data_dir, &cache_dir);
+            }
+            Cache::open(&cache_dir).map_err(|e| e.to_string())?
+        };
         let secrets = SecretStore::open(data_dir, &FileKeyProvider::new(data_dir))
             .map_err(|e| e.to_string())?;
 
@@ -229,6 +252,11 @@ impl AppState {
             secrets: Mutex::new(secrets),
             playlist: Mutex::new(Playlist::new()),
             config_store,
+            data_dir: data_dir.to_path_buf(),
+            current_volume_id: Mutex::new(volume_id),
+            missing_sd: AtomicBool::new(missing_sd),
+            cache_moving: AtomicBool::new(false),
+            cache_move_cancel: Arc::new(AtomicBool::new(false)),
             playing: AtomicBool::new(true),
             scheduler: Mutex::new(load_scheduler(&playback_path)),
             playback_path,
@@ -286,6 +314,114 @@ impl AppState {
             .iter()
             .find(|s| s.id == id)
             .cloned()
+    }
+
+    // ── Cache-Speicherort (E-99) ────────────────────────────────────────────
+
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
+    pub fn current_volume_id(&self) -> String {
+        self.current_volume_id
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_else(|_| crate::storage::DEVICE_VOLUME_ID.to_string())
+    }
+
+    pub fn is_missing_sd(&self) -> bool {
+        self.missing_sd.load(Ordering::Relaxed)
+    }
+
+    pub fn is_cache_moving(&self) -> bool {
+        self.cache_moving.load(Ordering::Relaxed)
+    }
+
+    /// Reserviert exklusiv einen Cache-Umzug und liefert das zugehörige Abbruchsignal.
+    pub fn start_cache_move(&self) -> Result<Arc<AtomicBool>, String> {
+        self.cache_moving
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .map_err(|_| "Cache-Umzug läuft bereits".to_string())?;
+        self.cache_move_cancel.store(false, Ordering::Relaxed);
+        Ok(Arc::clone(&self.cache_move_cancel))
+    }
+
+    pub fn finish_cache_move(&self) {
+        self.cache_moving.store(false, Ordering::Relaxed);
+    }
+
+    pub fn cancel_cache_move(&self) {
+        self.cache_move_cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Tauscht den aktiven Cache nach erfolgreichem Umzug oder Wechsel aufs Gerät aus.
+    pub fn swap_cache(&self, new_cache: Cache, volume_id: String, missing_sd: bool) {
+        if let Ok(mut guard) = self.cache.lock() {
+            *guard = new_cache;
+        }
+        if let Ok(mut vol) = self.current_volume_id.lock() {
+            *vol = volume_id;
+        }
+        self.missing_sd.store(missing_sd, Ordering::Relaxed);
+        self.rebuild_playlist();
+    }
+
+    /// Wechselt bei fehlender SD-Karte ausdrücklich zurück auf den internen Speicher.
+    pub fn switch_missing_sd_to_device(
+        &self,
+    ) -> Result<crate::storage::CacheStorageStatus, String> {
+        if self.is_cache_moving() {
+            return Err("Cache-Umzug läuft bereits".into());
+        }
+        let cache_dir = image_cache_dir(&self.data_dir);
+        let new_cache = Cache::open(&cache_dir).map_err(|e| e.to_string())?;
+        crate::storage::save_location(
+            &self.data_dir,
+            &crate::storage::CacheLocationFile {
+                volume_id: crate::storage::DEVICE_VOLUME_ID.to_string(),
+                last_path: None,
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        self.swap_cache(
+            new_cache,
+            crate::storage::DEVICE_VOLUME_ID.to_string(),
+            false,
+        );
+        Ok(self.cache_storage_status())
+    }
+
+    /// Liefert den aktuellen Speicherort-Zustand samt verfügbarer Datenträger.
+    ///
+    /// Falls beim App-Start die JNI-Brücke noch nicht stand und `missing_sd`
+    /// deshalb vorläufig gesetzt wurde, öffnet diese Abfrage den SD-Cache
+    /// automatisch, sobald die gewählte Karte als bereit gemeldet wird.
+    pub fn cache_storage_status(&self) -> crate::storage::CacheStorageStatus {
+        let volumes = crate::storage::list_volumes(&self.data_dir);
+        if self.is_missing_sd() && !self.is_cache_moving() {
+            let wanted = self.current_volume_id();
+            if let Some(vol) = volumes.iter().find(|v| v.id == wanted && v.ready) {
+                if let Ok(opened) = Cache::open(vol.cache_dir()) {
+                    log::info!("SD-Karte ({wanted}) wieder bereit — Cache geöffnet");
+                    self.swap_cache(opened, wanted, false);
+                }
+            }
+        }
+        let cache_bytes = self
+            .cache
+            .lock()
+            .map(|c| {
+                let st = c.stats(0);
+                st.bytes + st.thumb_bytes
+            })
+            .unwrap_or(0);
+        crate::storage::CacheStorageStatus {
+            current_volume_id: self.current_volume_id(),
+            missing_sd: self.is_missing_sd(),
+            moving: self.is_cache_moving(),
+            cache_bytes,
+            volumes,
+        }
     }
 
     // ── Diashow ─────────────────────────────────────────────────────────────

@@ -41,6 +41,7 @@ pub mod secrets;
 pub mod smart_home;
 pub mod sources;
 pub mod state;
+pub mod storage;
 pub mod sync;
 pub mod upnp;
 
@@ -194,6 +195,10 @@ pub fn run() {
             commands::app_version,
             commands::apply_orientation,
             commands::cache_stats,
+            commands::cache_storage_status,
+            commands::move_cache_storage,
+            commands::cancel_cache_move,
+            commands::switch_missing_sd_to_device,
             commands::source_counts,
             commands::source_video_counts,
             commands::nearby_photos,
@@ -211,6 +216,7 @@ pub fn run() {
             commands::sync_now,
             commands::rescan_metadata,
             commands::open_smart_home,
+            commands::open_geo_uri,
         ])
         .setup(|app| {
             #[cfg(target_os = "android")]

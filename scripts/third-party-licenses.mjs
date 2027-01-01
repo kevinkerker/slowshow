@@ -33,6 +33,40 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outFile = resolve(root, 'docs/third-party-licenses.md')
+const jsonOutFile = resolve(root, 'src/lib/licensesData.json')
+
+const DATA_AND_MODELS = [
+  {
+    name: 'GeoNames (cities1000 via reverse_geocoder)',
+    license: 'CC-BY-4.0',
+    source: 'https://www.geonames.org/',
+    note: 'Offline-Städtedatenbank für EXIF-GPS-Ortsnamen (E-89)',
+  },
+  {
+    name: 'UltraFace-320 (version-RFB-320.onnx)',
+    license: 'MIT',
+    source: 'https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB',
+    note: 'Offline-Gesichtserkennung für Smart Crop (E-92)',
+  },
+]
+
+const FONTS = [
+  {
+    name: 'Instrument Sans',
+    license: 'SIL Open Font License 1.1',
+    source: 'https://fonts.google.com/specimen/Instrument+Sans',
+  },
+  {
+    name: 'Cormorant Garamond',
+    license: 'SIL Open Font License 1.1',
+    source: 'https://fonts.google.com/specimen/Cormorant+Garamond',
+  },
+]
+
+const ANDROID_LIBS = [
+  { name: 'AndroidX Core / AppCompat / WebKit / Activity', license: 'Apache-2.0', source: 'https://developer.android.com/jetpack/androidx' },
+  { name: 'Kotlin Standard Library', license: 'Apache-2.0', source: 'https://github.com/JetBrains/kotlin' },
+]
 
 /** Lizenzfamilien, die mehr verlangen als einen Copyright-Hinweis. */
 const COPYLEFT = ['GPL', 'MPL', 'CDDL', 'EPL', 'CC-BY-SA', 'OSL']
@@ -215,6 +249,13 @@ function main() {
     'ihrem Originalnamen vertrieben werden — beides ist eingehalten, die Dateien',
     'sind unverändert.',
     '',
+    '## Daten, Modelle & Android-Bibliotheken',
+    '',
+    '| Komponente | Lizenz | Herkunft |',
+    '|---|---|---|',
+    ...DATA_AND_MODELS.map((d) => `| ${d.name} | ${d.license} | ${d.source} |`),
+    ...ANDROID_LIBS.map((a) => `| ${a.name} | ${a.license} | ${a.source} |`),
+    '',
     '## Rust (`aarch64-linux-android`)',
     '',
     table(cargo),
@@ -226,8 +267,23 @@ function main() {
   ].join('\n')
 
   writeFileSync(outFile, doc, 'utf8')
+
+  const jsonPayload = {
+    generatedAt: new Date().toISOString().slice(0, 10),
+    assets: DATA_AND_MODELS,
+    fonts: FONTS,
+    android: ANDROID_LIBS,
+    copyleft: copyleft.map((p) => ({
+      ...p,
+      source: `https://crates.io/crates/${encodeURIComponent(p.name)}/${encodeURIComponent(p.version)}`,
+    })),
+    rust: cargo,
+    npm,
+  }
+  writeFileSync(jsonOutFile, JSON.stringify(jsonPayload) + '\n', 'utf8')
+
   console.log(
-    'docs/third-party-licenses.md geschrieben: ' +
+    'docs/third-party-licenses.md & src/lib/licensesData.json geschrieben: ' +
       cargo.length +
       ' Rust-Kisten, ' +
       npm.length +

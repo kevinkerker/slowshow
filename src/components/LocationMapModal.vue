@@ -1,14 +1,17 @@
 <script setup lang="ts">
 /**
- * In-App-Kartenmodal für EXIF-GPS-Koordinaten (E-89).
+ * Orts-Modal für EXIF-GPS-Koordinaten (E-89, E-100).
  *
- * Zeigt den Aufnahmeort als OpenStreetMap-Embed mit Pin, ohne Slowshow zu
- * verlassen, und kehrt nach 60 s ohne Interaktion automatisch zur Diashow
- * zurück. Ohne Internetverbindung werden Koordinaten und ein Hinweis gezeigt.
+ * Zeigt Ort und Koordinaten komplett offline an und bietet einen Button
+ * „In Karten-App öffnen“ (Android `geo:`-Intent). Kein externes OSM-Embed mehr
+ * (E-100: kein Tile-Policy-Risiko, keine externe CSP-Ausnahme). Kehrt nach
+ * 60 s ohne Interaktion automatisch zur Diashow zurück.
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatCoords, osmEmbedUrl } from '@/lib/format'
+import SsButton from '@/components/SsButton.vue'
+import * as api from '@/lib/api'
+import { formatCoords, geoUri } from '@/lib/format'
 
 const props = defineProps<{
   label: string
@@ -21,19 +24,26 @@ const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 
 const AUTO_CLOSE_MS = 60_000
-const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 let closeTimer: ReturnType<typeof setTimeout> | null = null
+const openError = ref(false)
 
-const embedUrl = computed(() => osmEmbedUrl(props.latitude, props.longitude))
 const coordsText = computed(() => formatCoords(props.latitude, props.longitude))
+const targetUri = computed(() => geoUri(props.latitude, props.longitude, props.label))
 
 function resetAutoClose() {
   if (closeTimer) clearTimeout(closeTimer)
   closeTimer = setTimeout(() => emit('close'), AUTO_CLOSE_MS)
 }
 
-function onOnlineChange() {
-  online.value = navigator.onLine
+async function openInMaps() {
+  resetAutoClose()
+  openError.value = false
+  try {
+    const ok = await api.openGeoUri(targetUri.value)
+    if (!ok) openError.value = true
+  } catch {
+    openError.value = true
+  }
 }
 
 function onKeyDown(e: KeyboardEvent) {
@@ -45,15 +55,11 @@ function onKeyDown(e: KeyboardEvent) {
 
 onMounted(() => {
   resetAutoClose()
-  window.addEventListener('online', onOnlineChange)
-  window.addEventListener('offline', onOnlineChange)
   window.addEventListener('keydown', onKeyDown, true)
 })
 
 onUnmounted(() => {
   if (closeTimer) clearTimeout(closeTimer)
-  window.removeEventListener('online', onOnlineChange)
-  window.removeEventListener('offline', onOnlineChange)
   window.removeEventListener('keydown', onKeyDown, true)
 })
 </script>
@@ -87,23 +93,24 @@ onUnmounted(() => {
       </header>
 
       <div class="map-body">
-        <iframe
-          v-if="online"
-          :src="embedUrl"
-          :title="label || t('map.title')"
-          class="map-frame"
-          loading="eager"
-          referrerpolicy="no-referrer"
-        />
-        <div v-else class="map-offline">
-          <p class="offline-title">{{ t('map.offline') }}</p>
-          <p class="offline-coords">{{ coordsText }}</p>
+        <div class="pin-circle" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z" />
+            <circle cx="12" cy="11" r="2.2" />
+          </svg>
         </div>
+        <p class="body-place">{{ label || t('map.title') }}</p>
+        <p class="body-coords">{{ coordsText }}</p>
+
+        <SsButton variant="primary" class="open-btn" @click="openInMaps">
+          {{ t('map.openInApp') }}
+        </SsButton>
+        <p v-if="openError" class="open-error">{{ t('map.noApp') }}</p>
       </div>
 
       <footer class="map-footer">
         <span>{{ t('map.autoCloseHint') }}</span>
-        <span>© OpenStreetMap</span>
+        <span>{{ t('map.geonamesCredit') }}</span>
       </footer>
     </div>
   </div>
@@ -123,8 +130,7 @@ onUnmounted(() => {
 }
 
 .map-card {
-  width: min(860px, 100%);
-  height: min(620px, 86vh);
+  width: min(460px, 100%);
   display: flex;
   flex-direction: column;
   background: #141416;
@@ -182,46 +188,56 @@ onUnmounted(() => {
 }
 
 .map-body {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  background: #1b1c20;
-}
-
-.map-frame {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  display: block;
-}
-
-.map-offline {
-  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 24px;
+  gap: 10px;
+  padding: 28px 24px;
   text-align: center;
 }
 
-.offline-title {
-  font-size: 15px;
-  color: rgba(242, 239, 233, 0.85);
+.pin-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(196, 165, 116, 0.14);
+  color: var(--ss-accent, #c4a574);
+  margin-bottom: 4px;
 }
 
-.offline-coords {
+.body-place {
+  font-size: 18px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.body-coords {
   font-size: 13px;
-  color: rgba(242, 239, 233, 0.55);
+  color: rgba(242, 239, 233, 0.62);
   letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 8px;
+}
+
+.open-btn {
+  min-width: 210px;
+}
+
+.open-error {
+  font-size: 12px;
+  color: var(--ss-danger, #e06c75);
+  margin: 4px 0 0;
 }
 
 .map-footer {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 18px;
+  padding: 10px 18px;
   font-size: 11px;
   color: rgba(242, 239, 233, 0.5);
   border-top: 1px solid rgba(255, 255, 255, 0.08);

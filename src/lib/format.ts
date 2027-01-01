@@ -107,15 +107,13 @@ export function formatCoords(lat: number, lon: number): string {
   return `${Math.abs(lat).toFixed(4)}° ${ns}, ${Math.abs(lon).toFixed(4)}° ${ew}`
 }
 
-/** Erzeugt die OpenStreetMap-Embed-URL mit Marker-Pin (E-89). */
-export function osmEmbedUrl(lat: number, lon: number, delta = 0.02): string {
-  const left = (lon - delta).toFixed(5)
-  const bottom = (lat - delta).toFixed(5)
-  const right = (lon + delta).toFixed(5)
-  const top = (lat + delta).toFixed(5)
-  const mlat = lat.toFixed(5)
-  const mlon = lon.toFixed(5)
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${left}%2C${bottom}%2C${right}%2C${top}&layer=mapnik&marker=${mlat}%2C${mlon}`
+/** Erzeugt eine `geo:`-URI für externe Karten-Apps auf Android (E-100). */
+export function geoUri(lat: number, lon: number, label = ''): string {
+  const latStr = lat.toFixed(6)
+  const lonStr = lon.toFixed(6)
+  const clean = label.trim()
+  if (!clean) return `geo:${latStr},${lonStr}?q=${latStr},${lonStr}`
+  return `geo:${latStr},${lonStr}?q=${latStr},${lonStr}(${encodeURIComponent(clean)})`
 }
 
 /** Zeitpunkt des letzten Syncs als "vor 12 Min" (Entwurf: Quellenliste). */

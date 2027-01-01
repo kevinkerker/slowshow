@@ -474,4 +474,80 @@ describe('Temporärer Pinch-to-Zoom (E-84)', () => {
       active: false,
     })
   })
+
+  it('schaltet per Pinch-Out auf uncropped um und per Pinch-In oder Timeout zurück (E-101)', () => {
+    vi.useFakeTimers()
+    try {
+      const onTransform = vi.fn()
+      const g = createGestureRecognizer({
+        onSwipeLeft: vi.fn(),
+        onSwipeRight: vi.fn(),
+        onTapLeft: vi.fn(),
+        onTapCenter: vi.fn(),
+        onTapRight: vi.fn(),
+        onLongPress: vi.fn(),
+        canUnzoom: () => true,
+        onTransform,
+      })
+
+      // Zwei Finger 300 px auseinander, dann auf 200 px zusammenziehen (0.67 -> Feedback 0.82 <= 0.88)
+      g.down(450, 400, 1)
+      g.down(750, 400, 2)
+      g.move(500, 400, 1, WIDTH, 800)
+      g.move(700, 400, 2, WIDTH, 800)
+      expect(lastTransform(onTransform).scale).toBeLessThan(1)
+
+      g.up(500, 400, WIDTH, 1)
+      g.up(700, 400, WIDTH, 2)
+      expect(lastTransform(onTransform)).toEqual({
+        scale: 1,
+        x: 0,
+        y: 0,
+        active: false,
+        uncropped: true,
+      })
+
+      // Nach 15 s Inaktivität automatischer Reset zurück auf cover
+      vi.advanceTimersByTime(15_000)
+      expect(lastTransform(onTransform)).toEqual({
+        scale: 1,
+        x: 0,
+        y: 0,
+        active: false,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('beendet uncropped per Pinch-In wieder sauber (E-101)', () => {
+    const onTransform = vi.fn()
+    const g = createGestureRecognizer({
+      onSwipeLeft: vi.fn(),
+      onSwipeRight: vi.fn(),
+      onTapLeft: vi.fn(),
+      onTapCenter: vi.fn(),
+      onTapRight: vi.fn(),
+      onLongPress: vi.fn(),
+      canUnzoom: () => true,
+      onTransform,
+    })
+
+    g.down(450, 400, 1)
+    g.down(750, 400, 2)
+    g.move(500, 400, 1, WIDTH, 800)
+    g.move(700, 400, 2, WIDTH, 800)
+    g.up(500, 400, WIDTH, 1)
+    g.up(700, 400, WIDTH, 2)
+    expect(lastTransform(onTransform).uncropped).toBe(true)
+
+    // Pinch-In (Auseinanderziehen) kehrt zu cover zurück
+    g.down(550, 400, 3)
+    g.down(650, 400, 4)
+    g.move(500, 400, 3, WIDTH, 800)
+    g.move(700, 400, 4, WIDTH, 800)
+    g.up(500, 400, WIDTH, 3)
+    g.up(700, 400, WIDTH, 4)
+    expect(lastTransform(onTransform).uncropped).toBeFalsy()
+  })
 })

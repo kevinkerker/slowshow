@@ -12,7 +12,7 @@ import {
   formatRelativeTime,
   formatTakenAt,
   formatVideoTime,
-  osmEmbedUrl,
+  geoUri,
   stripExtension,
 } from './format'
 
@@ -183,12 +183,13 @@ describe('formatLocation / formatCoords / osmEmbedUrl (E-89)', () => {
     expect(formatLocation(null, 'DE', 'de-DE')).toBe('')
   })
 
-  it('formatiert Koordinaten und baut eine OSM-Embed-URL mit Marker', () => {
+  it('formatiert Koordinaten und baut eine geo:-URI (E-100)', () => {
     expect(formatCoords(41.8902, 12.4922)).toBe('41.8902° N, 12.4922° E')
     expect(formatCoords(-33.8688, -151.2093)).toBe('33.8688° S, 151.2093° W')
-    const url = osmEmbedUrl(41.8902, 12.4922)
-    expect(url).toContain('https://www.openstreetmap.org/export/embed.html?')
-    expect(url).toContain('marker=41.89020%2C12.49220')
+    expect(geoUri(41.8902, 12.4922, 'Rom, Italien')).toBe(
+      'geo:41.890200,12.492200?q=41.890200,12.492200(Rom%2C%20Italien)',
+    )
+    expect(geoUri(41.8902, 12.4922)).toBe('geo:41.890200,12.492200?q=41.890200,12.492200')
   })
 })
 

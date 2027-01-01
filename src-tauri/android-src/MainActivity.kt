@@ -3,10 +3,14 @@ package dev.kerker.slowshow
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.os.StatFs
+import android.os.storage.StorageManager
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
@@ -18,6 +22,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Nativer Teil von Slowshow.
@@ -350,6 +356,91 @@ class MainActivity : TauriActivity() {
         } catch (e: Throwable) {
             Log.w(TAG, "Multicast-Lock nicht freigegeben: $e")
         }
+    }
+
+    /**
+     * Öffnet eine `geo:`-URI in einer installierten Karten-App (E-100).
+     *
+     * Nimmt ausschließlich das `geo:`-Schema an, damit die Brücke nie für
+     * beliebige Intents missbraucht werden kann.
+     */
+    @Keep
+    fun openGeoUri(uri: String): Boolean {
+        if (!uri.startsWith("geo:")) return false
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            true
+        } catch (e: Throwable) {
+            Log.w(TAG, "Karten-App nicht gestartet: $e")
+            false
+        }
+    }
+
+    /**
+     * Listet den internen Speicher und alle eingehängten/bekannten wechselbaren
+     * SD-Karten als JSON-Array (E-99, nach Foxtrip-Vorbild).
+     *
+     * Nutzt ausschließlich `filesDir` und `getExternalFilesDirs(null)` — ohne
+     * zusätzliche Android-Berechtigungen und ohne SAF. Der Rust-Teil hat auf
+     * diesen app-spezifischen Pfaden vollen `std::fs`-Zugriff.
+     */
+    @Keep
+    fun listStorageVolumes(): String {
+        val result = JSONArray()
+
+        val internalSpace = runCatching {
+            StatFs(filesDir.path).let { it.availableBytes to it.totalBytes }
+        }.getOrDefault(0L to 0L)
+        result.put(
+            JSONObject().apply {
+                put("id", "device")
+                put("path", filesDir.absolutePath)
+                put("removable", false)
+                put("ready", true)
+                put("label", "Internal")
+                put("freeBytes", internalSpace.first)
+                put("totalBytes", internalSpace.second)
+            }
+        )
+
+        val storage = getSystemService(StorageManager::class.java)
+        val externalDirs = runCatching { getExternalFilesDirs(null).toList() }
+            .getOrDefault(emptyList())
+            .filterNotNull()
+
+        for (dir in externalDirs) {
+            runCatching {
+                if (!Environment.isExternalStorageRemovable(dir)) return@runCatching
+                val volume = storage?.getStorageVolume(dir) ?: return@runCatching
+                val uuid = volume.uuid ?: return@runCatching
+                val mounted = Environment.getExternalStorageState(dir) == Environment.MEDIA_MOUNTED
+                val ready = mounted && (dir.isDirectory || dir.mkdirs()) && dir.canWrite()
+                val space = if (ready) {
+                    runCatching {
+                        StatFs(dir.path).let { it.availableBytes to it.totalBytes }
+                    }.getOrDefault(0L to 0L)
+                } else {
+                    0L to 0L
+                }
+                val label = volume.getDescription(this)?.takeIf { it.isNotBlank() } ?: "SD"
+                result.put(
+                    JSONObject().apply {
+                        put("id", uuid)
+                        put("path", dir.absolutePath)
+                        put("removable", true)
+                        put("ready", ready)
+                        put("label", label)
+                        put("freeBytes", space.first)
+                        put("totalBytes", space.second)
+                    }
+                )
+            }
+        }
+
+        return result.toString()
     }
 
     /** Hilfsaufruf für Tests am Gerät: aktueller Zustand der Systemleisten. */
