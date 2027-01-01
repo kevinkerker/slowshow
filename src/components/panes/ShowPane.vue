@@ -16,9 +16,17 @@ import { useConfigStore } from '@/stores/config'
 import * as api from '@/lib/api'
 import type { FilterFacets, PlaybackStats, TimeFilter } from '@/lib/types'
 import { formatInterval, formatRelativeTime } from '@/lib/format'
-import type { ClockStyle, FitMode, Orientation, OverlayVisibility, PlayOrder } from '@/lib/types'
+import type {
+  ClockStyle,
+  FitMode,
+  MomentWindow,
+  Orientation,
+  OverlayVisibility,
+  PlayOrder,
+} from '@/lib/types'
 
 const OVERLAY_MODES: OverlayVisibility[] = ['off', 'onTap', 'on']
+const MOMENT_WINDOWS: MomentWindow[] = ['min15', 'hour1', 'hour6', 'sameDay']
 const VIDEO_SIZE_OPTIONS = [25, 50, 100, 250, 500].map((mb) => mb * 1024 * 1024)
 
 const { t } = useI18n()
@@ -610,6 +618,20 @@ function orderLabel(order: PlayOrder): string {
           :label="t('show.quarantineHint')"
           @update:model-value="(v) => store.patch((d) => (d.overlays.showQuarantineHint = v))"
         />
+      </SettingRow>
+
+      <SettingRow :label="t('show.momentWindow')" :hint="t('show.momentWindowHint')">
+        <div class="ss-segmented">
+          <button
+            v-for="w in MOMENT_WINDOWS"
+            :key="w"
+            class="ss-segment"
+            :class="{ active: (cfg.overlays.momentWindow ?? 'hour1') === w }"
+            @click="store.patch((d) => (d.overlays.momentWindow = w))"
+          >
+            {{ t(`momentWindow.${w}`) }}
+          </button>
+        </div>
       </SettingRow>
 
       <SettingRow :label="t('show.pixelShift')" :hint="t('show.pixelShiftHint')">

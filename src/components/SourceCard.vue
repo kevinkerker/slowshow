@@ -18,6 +18,7 @@ import type { Source, SyncProgress } from '@/lib/types'
 const props = defineProps<{
   source: Source
   photoCount: number
+  videoCount?: number
   syncing: boolean
   syncingPath?: string
   /** Zwischenstand, wenn diese Quelle gerade laeuft. */
@@ -82,20 +83,33 @@ const status = computed(() => {
   const parts: string[] = []
   const kind = props.source.kind
 
+  const videos = Math.min(props.videoCount ?? 0, props.photoCount)
+  const photos = props.photoCount - videos
+  const mediaLabel = (cached: boolean): string => {
+    const chunks: string[] = []
+    if (photos > 0 || videos === 0) {
+      chunks.push(t(cached ? 'sources.photosCached' : 'sources.photos', { n: photos }, photos))
+    }
+    if (videos > 0) {
+      chunks.push(t(cached ? 'sources.videosCached' : 'sources.videos', { n: videos }, videos))
+    }
+    return chunks.join(' · ')
+  }
+
   if (kind.type === 'local') {
-    parts.push(t('sources.photos', { n: props.photoCount }, props.photoCount))
+    parts.push(mediaLabel(false))
     parts.push(t('sources.localFolder'))
   } else if (kind.type === 'mail') {
     // Eigener Zweig: vorher fiel das Postfach in den Sonst-Zweig und gab sich
     // am Geraet als „NAS · WebDAV" aus. Die Bezeichnung der Quellenart steht
     // zuerst, dahinter die Angaben, die im Betrieb zaehlen.
     parts.push(t('sources.mailbox'))
-    parts.push(t('sources.photosCached', { n: props.photoCount }, props.photoCount))
+    parts.push(mediaLabel(true))
     parts.push(syncedText())
   } else {
     parts.push(kind.type === 'nextcloud' ? t('sources.nextcloud') : t('sources.nas'))
     parts.push(syncedText())
-    parts.push(t('sources.photosCached', { n: props.photoCount }, props.photoCount))
+    parts.push(mediaLabel(true))
     if (kind.type === 'nextcloud' && kind.usePreviewApi) {
       parts.push(t('sources.previewActive'))
     }

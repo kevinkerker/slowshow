@@ -17,6 +17,8 @@ import SlideStage from '@/components/SlideStage.vue'
 import ClockOverlay from '@/components/ClockOverlay.vue'
 import CaptionOverlay from '@/components/CaptionOverlay.vue'
 import LocationMapModal from '@/components/LocationMapModal.vue'
+import MomentPreviewModal from '@/components/MomentPreviewModal.vue'
+import MomentStrip from '@/components/MomentStrip.vue'
 import NightClock from '@/components/NightClock.vue'
 import SsButton from '@/components/SsButton.vue'
 import { useConfigStore } from '@/stores/config'
@@ -31,7 +33,7 @@ import * as api from '@/lib/api'
 import { formatLocation } from '@/lib/format'
 import { localeTag } from '@/lib/i18n'
 import { retryUntilResolved } from '@/lib/retry'
-import { EVENTS, isOverlayVisible } from '@/lib/types'
+import { EVENTS, isOverlayVisible, type CacheEntry } from '@/lib/types'
 import { listen } from '@tauri-apps/api/event'
 
 const router = useRouter()
@@ -42,9 +44,10 @@ const show = useSlideshowStore()
 const toast = ref<string | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
-/** Dauer, für die „Bei Tipp“-Einblendungen nach einer Berührung sichtbar bleiben (E-87). */
-const OVERLAY_REVEAL_MS = 5000
+/** Dauer, für die „Bei Tipp“-Einblendungen nach einer Berührung sichtbar bleiben (E-87, E-91). */
+const OVERLAY_REVEAL_MS = 8000
 const overlaysRevealed = ref(false)
+let overlaysWereOpenAtDown = false
 let revealTimer: ReturnType<typeof setTimeout> | null = null
 
 function revealOverlays() {
@@ -52,9 +55,30 @@ function revealOverlays() {
   overlaysRevealed.value = true
   if (revealTimer) clearTimeout(revealTimer)
   revealTimer = setTimeout(() => {
+    if (momentOpen.value || momentPreview.value) {
+      revealOverlays()
+      return
+    }
     overlaysRevealed.value = false
   }, OVERLAY_REVEAL_MS)
 }
+
+/** Gibt es mindestens eine Einblendung im Modus „Bei Tipp“ oder Moment-Nachbarn (E-91)? */
+const hasOnTapOverlays = computed(() => {
+  const o = cfg.value?.overlays
+  if (!o) return false
+  const anyOnTap = [
+    o.showClock,
+    o.showDate,
+    o.showFileName,
+    o.showTakenAt,
+    o.showFolderName,
+    o.showLocation,
+    o.showSettingsButton,
+    o.showExcludeButton,
+  ].some((v) => v === 'onTap')
+  return anyOnTap || momentPhotos.value.length > 0
+})
 
 const showClock = computed(() =>
   isOverlayVisible(cfg.value?.overlays.showClock, overlaysRevealed.value),
@@ -139,6 +163,51 @@ function openLocationMap() {
 function closeLocationMap() {
   mapOpen.value = false
   show.setZoomSuspended(false)
+}
+
+/** Moment-Streifen (E-91): Nachbarbilder im eingestellten Zeitfenster. */
+const momentPhotos = ref<CacheEntry[]>([])
+const momentOpen = ref(false)
+const momentPreview = ref<CacheEntry | null>(null)
+
+async function loadMomentPhotos(id: string | undefined) {
+  momentOpen.value = false
+  momentPreview.value = null
+  if (!id) {
+    momentPhotos.value = []
+    return
+  }
+  try {
+    momentPhotos.value = await api.nearbyPhotos(id)
+  } catch {
+    momentPhotos.value = []
+  }
+}
+
+watch(
+  () => [currentEntry.value?.id, cfg.value?.overlays.momentWindow] as const,
+  ([id]) => {
+    void loadMomentPhotos(id)
+  },
+  { immediate: true },
+)
+
+function toggleMomentStrip() {
+  if (momentPhotos.value.length === 0) return
+  momentOpen.value = !momentOpen.value
+  revealOverlays()
+}
+
+function openMomentPreview(entry: CacheEntry) {
+  momentPreview.value = entry
+  show.setZoomSuspended(true)
+  revealOverlays()
+}
+
+function closeMomentPreview() {
+  momentPreview.value = null
+  show.setZoomSuspended(false)
+  revealOverlays()
 }
 
 function onVideoEnded() {
@@ -237,10 +306,25 @@ const gestures = createGestureRecognizer({
   onSwipeLeft: whenReady(() => void show.next()),
   onSwipeRight: whenReady(() => void show.prev()),
 
-  // Tippzonen: rechts weiter, links zurück, Mitte Pause. Auf einem Rahmen an
-  // der Wand ist ein Tipp bequemer als eine Wischbewegung.
-  onTapRight: whenReady(() => void show.next()),
-  onTapLeft: whenReady(() => void show.prev()),
+  // Tippzonen (E-91): Sind „Bei Tipp“-Overlays aktiv, öffnet der 1. Tipp links/rechts
+  // erst die Info-Pane; erst ein 2. Tipp bei offener Info-Pane blättert. Wischen
+  // blättert weiterhin sofort.
+  onTapRight: whenReady(() => {
+    if (hasOnTapOverlays.value && !overlaysWereOpenAtDown) {
+      revealOverlays()
+      return
+    }
+    revealOverlays()
+    void show.next()
+  }),
+  onTapLeft: whenReady(() => {
+    if (hasOnTapOverlays.value && !overlaysWereOpenAtDown) {
+      revealOverlays()
+      return
+    }
+    revealOverlays()
+    void show.prev()
+  }),
   onTapCenter: whenReady(async () => {
     // FA-46, E-73, E-79: Ist eine Smart-Home-Oberfläche eingetragen, öffnet die
     // Mitte sie statt zu pausieren — auch im Nachtmodus (mit temporärer
@@ -326,6 +410,7 @@ function openSettings() {
  * Diashow spätestens jetzt weiter (NF-01).
  */
 function onPointerDown(e: PointerEvent) {
+  overlaysWereOpenAtDown = overlaysRevealed.value
   show.resumeFromSmartHome()
   revealOverlays()
   ;(e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId)
@@ -454,6 +539,24 @@ onBeforeUnmount(() => {
       @close="closeLocationMap"
     />
 
+    <Transition name="fade">
+      <MomentStrip
+        v-if="momentOpen && momentPhotos.length > 0 && active"
+        :photos="momentPhotos"
+        :current-id="currentEntry?.id ?? null"
+        @preview="openMomentPreview"
+        @close="momentOpen = false"
+        @interact="revealOverlays"
+      />
+    </Transition>
+
+    <MomentPreviewModal
+      v-if="momentPreview && cfg"
+      :entry="momentPreview"
+      :language="cfg.language"
+      @close="closeMomentPreview"
+    />
+
     <!-- Leerer Zustand: Erstinbetriebnahme soll ohne Anleitung gelingen (NF-08). -->
     <div v-if="isEmpty" class="empty">
       <h1 class="ss-wordmark">{{ t('app.name') }}</h1>
@@ -530,6 +633,25 @@ onBeforeUnmount(() => {
           <path d="M15.5 8.5 A5 5 0 0 1 15.5 15.5" />
           <path d="M19 5 A10 10 0 0 1 19 19" />
         </svg>
+      </button>
+    </Transition>
+
+    <Transition name="fade">
+      <button
+        v-if="overlaysRevealed && momentPhotos.length > 0 && active"
+        class="corner-button moment-hint"
+        :class="{ shifted: currentIsVideo, active: momentOpen }"
+        :aria-label="t('moment.openStrip')"
+        :title="t('moment.openStrip')"
+        @pointerdown.stop
+        @pointerup.stop
+        @click.stop="toggleMomentStrip"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="M8 5 V19 M16 5 V19" />
+        </svg>
+        <span class="moment-count">{{ momentPhotos.length }}</span>
       </button>
     </Transition>
 
@@ -726,6 +848,30 @@ onBeforeUnmount(() => {
   background: var(--ss-overlay-scrim);
   border-color: var(--ss-border-strong);
   color: var(--ss-text-body);
+}
+
+.moment-hint {
+  left: 24px;
+  width: auto;
+  padding: 0 12px;
+  gap: 6px;
+  background: var(--ss-overlay-scrim);
+  border-color: var(--ss-border-strong);
+  color: var(--ss-text-body);
+}
+
+.moment-hint.shifted {
+  left: calc(24px + var(--ss-touch-target) + 8px);
+}
+
+.moment-hint.active {
+  border-color: var(--ss-accent);
+  color: var(--ss-accent);
+}
+
+.moment-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .exclude-hint {

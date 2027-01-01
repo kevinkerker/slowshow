@@ -190,6 +190,8 @@ pub fn run() {
             commands::apply_orientation,
             commands::cache_stats,
             commands::source_counts,
+            commands::source_video_counts,
+            commands::nearby_photos,
             commands::add_source,
             commands::update_source,
             commands::remove_source,

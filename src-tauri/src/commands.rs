@@ -1037,6 +1037,42 @@ pub fn source_counts(state: State<'_, AppState>) -> std::collections::HashMap<St
         .collect()
 }
 
+/// Anzahl zwischengespeicherter Videos je Quelle (E-88).
+#[tauri::command]
+pub fn source_video_counts(state: State<'_, AppState>) -> std::collections::HashMap<String, usize> {
+    let config = state.config_snapshot();
+    let Ok(cache) = state.cache.lock() else {
+        return Default::default();
+    };
+    config
+        .sources
+        .iter()
+        .map(|s| (s.id.clone(), cache.index().video_count_for_source(&s.id)))
+        .collect()
+}
+
+/// Bis zu 10 chronologisch sortierte Nachbarbilder im eingestellten Zeitfenster
+/// rund um das aktuelle Foto (E-91).
+#[tauri::command]
+pub fn nearby_photos(state: State<'_, AppState>, id: String) -> Vec<CacheEntry> {
+    let config = state.config_snapshot();
+    let enabled: std::collections::HashSet<String> = config
+        .sources
+        .iter()
+        .filter(|s| s.enabled)
+        .map(|s| s.id.clone())
+        .collect();
+    let Ok(cache) = state.cache.lock() else {
+        return Vec::new();
+    };
+    cache.index().nearby_photos(
+        &id,
+        &enabled,
+        config.overlays.moment_window.half_window_secs(),
+        10,
+    )
+}
+
 /// Legt eine Quelle an (FA-25). Das Passwort wird verschlüsselt abgelegt (NF-05).
 #[tauri::command]
 pub fn add_source(

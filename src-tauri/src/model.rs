@@ -260,6 +260,29 @@ pub enum OverlayScale {
     Large,
 }
 
+/// Zeitfenster für den Moment-Streifen rund um das aktuelle Foto (E-91).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum MomentWindow {
+    Min15,
+    #[default]
+    Hour1,
+    Hour6,
+    SameDay,
+}
+
+impl MomentWindow {
+    /// Halbes Zeitfenster in Sekunden (`None` bei `SameDay`).
+    pub fn half_window_secs(self) -> Option<i64> {
+        match self {
+            Self::Min15 => Some(15 * 60),
+            Self::Hour1 => Some(60 * 60),
+            Self::Hour6 => Some(6 * 60 * 60),
+            Self::SameDay => None,
+        }
+    }
+}
+
 fn default_clock_zone() -> OverlayZone {
     OverlayZone::BottomLeft
 }
@@ -315,6 +338,9 @@ pub struct OverlayConfig {
     /// Größenstufe der Gruppe „Bildinfos“ (E-90).
     #[serde(default)]
     pub caption_scale: OverlayScale,
+    /// Zeitfenster für den Moment-Streifen (E-91).
+    #[serde(default)]
+    pub moment_window: MomentWindow,
 }
 
 impl Default for OverlayConfig {
@@ -335,6 +361,7 @@ impl Default for OverlayConfig {
             caption_zone: OverlayZone::BottomRight,
             clock_scale: OverlayScale::Medium,
             caption_scale: OverlayScale::Medium,
+            moment_window: MomentWindow::Hour1,
         }
     }
 }

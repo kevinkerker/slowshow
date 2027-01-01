@@ -207,6 +207,10 @@ export const includeImage = (id: string): Promise<void> => invoke('include_image
 export const cacheStats = (): Promise<CacheStats> => invoke('cache_stats')
 
 export const sourceCounts = (): Promise<Record<string, number>> => invoke('source_counts')
+export const sourceVideoCounts = (): Promise<Record<string, number>> =>
+  invoke('source_video_counts')
+export const nearbyPhotos = (id: string): Promise<CacheEntry[]> =>
+  invoke('nearby_photos', { id })
 
 export const addSource = (source: Source, password?: string): Promise<AppConfig> =>
   invoke('add_source', { source, password: password ?? null })

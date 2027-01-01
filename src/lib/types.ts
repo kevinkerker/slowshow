@@ -99,7 +99,12 @@ export interface OverlayConfig {
   clockScale?: OverlayScale
   /** Größenstufe der Gruppe „Bildinfos“ (E-90). */
   captionScale?: OverlayScale
+  /** Zeitfenster für den Moment-Streifen (E-91). */
+  momentWindow?: MomentWindow
 }
+
+/** Zeitfenster für den Moment-Streifen rund um das aktuelle Foto (E-91). */
+export type MomentWindow = 'min15' | 'hour1' | 'hour6' | 'sameDay'
 
 /** Einrastzone für Overlay-Gruppen (E-90). */
 export type OverlayZone =

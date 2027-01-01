@@ -10,9 +10,11 @@ import SettingRow from '../SettingRow.vue'
 import SsButton from '../SsButton.vue'
 import SsFeedback from '../SsFeedback.vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
+import WhatsNewModal from '../WhatsNewModal.vue'
 import { confirmAction } from '@/composables/useConfirm'
 import { useFeedback } from '@/composables/useFeedback'
 import * as api from '@/lib/api'
+import { getCurrentReleaseNotes } from '@/lib/whatsNew'
 import { useConfigStore } from '@/stores/config'
 import { formatBytes } from '@/lib/format'
 import { currentDevice } from '@/lib/device'
@@ -71,6 +73,8 @@ let unlistenMqtt: UnlistenFn | null = null
  * Versionsnummer, die von nichts abhaengt.
  */
 const version = ref('')
+const showWhatsNew = ref(false)
+const manualWhatsNewReleases = computed(() => getCurrentReleaseNotes(version.value))
 
 onMounted(async () => {
   void loadBreakdown()
@@ -699,9 +703,20 @@ async function importConfig() {
 
     <section class="about">
       <div class="ss-wordmark">{{ t('app.name') }}</div>
-      <p v-if="version" class="dim">{{ t('system.version', { version }) }}</p>
+      <div v-if="version" class="version-row">
+        <p class="dim">{{ t('system.version', { version }) }}</p>
+        <SsButton variant="link" @click="showWhatsNew = true">
+          {{ t('whatsNew.button') }}
+        </SsButton>
+      </div>
       <p class="dim">{{ t('system.license') }}</p>
     </section>
+
+    <WhatsNewModal
+      v-if="showWhatsNew"
+      :releases="manualWhatsNewReleases"
+      @close="showWhatsNew = false"
+    />
   </div>
 </template>
 
@@ -914,5 +929,12 @@ section > .ss-label {
 .about .ss-wordmark {
   font-size: var(--ss-fs-xl);
   margin-bottom: 6px;
+}
+
+.version-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ss-space-2);
 }
 </style>

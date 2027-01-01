@@ -92,6 +92,8 @@
     "nextcloud": "Nextcloud",
     "photos": "{n} photo | {n} photos",
     "photosCached": "{n} photo cached | {n} photos cached",
+    "videos": "{n} video | {n} videos",
+    "videosCached": "{n} video cached | {n} videos cached",
     "neverSynced": "never synced",
     "lastSync": "last synced {when}",
     "syncEvery": "syncs every {interval}",
@@ -289,6 +291,8 @@
     "overlayLayoutHint": "Drag or tap blocks into one of the 6 zones.",
     "clockScale": "Size: Clock & date",
     "captionScale": "Size: Photo info",
+    "momentWindow": "Moment strip window",
+    "momentWindowHint": "Time span around the current photo’s capture date for nearby photos.",
     "quarantineHint": "Notice about waiting photos",
     "quarantineHintHint": "Shows on the frame when photos from unknown senders await approval.",
     "pixelShift": "Burn-in protection",
@@ -464,5 +468,56 @@
   "overlayBlock": {
     "clock": "Clock & date",
     "caption": "Photo info"
+  },
+  "whatsNew": {
+    "title": "What’s new",
+    "button": "What’s new",
+    "versionHeading": "Version {version}",
+    "close": "Close",
+    "autoCloseHint": "Closes automatically after 60 seconds",
+    "v1_8": {
+      "momentStripTitle": "Moment strip (nearby photos)",
+      "momentStripBody": "Tap the Moment icon in the info bar to preview up to 10 nearby photos from the same time window (±15 min to same day).",
+      "twoStepTapTitle": "Two-step tap navigation",
+      "twoStepTapBody": "When On-tap overlays are enabled, the first tap reveals the info bar (8 s) and a second tap advances; swiping still advances immediately.",
+      "whatsNewPopupTitle": "What’s new popup & video counts",
+      "whatsNewPopupBody": "Shows highlights once after updates (always available under System) and displays photo and video counts separately."
+    },
+    "v1_7": {
+      "overlayLayoutTitle": "6-zone overlay layout canvas",
+      "overlayLayoutBody": "Drag or tap Clock & date and Photo info into any of 6 zones; the edge scrim adapts automatically.",
+      "overlaySizesTitle": "Three overlay size steps",
+      "overlaySizesBody": "Adjust Clock & date and Photo info independently between Small, Standard, and Large."
+    },
+    "v1_6": {
+      "geoLocationTitle": "Photo location from EXIF GPS",
+      "geoLocationBody": "Offline place names (city, country) right on the photo, 3-way toggleable with optional rescan for existing photos.",
+      "osmMapTitle": "In-app OpenStreetMap view",
+      "osmMapBody": "Tap the location name to open an embedded map with a pin and automatic return after 60 seconds."
+    },
+    "v1_5": {
+      "videoPlaybackTitle": "Video playback in the slideshow",
+      "videoPlaybackBody": "Plays MP4, MOV, and WebM muted up to 60 seconds straight from cache (unmute on tap, configurable size limit).",
+      "videoPerSourceTitle": "Per-source video toggle",
+      "videoPerSourceBody": "Override the global setting to enable or exclude videos individually per source."
+    },
+    "v1_4": {
+      "overlayModesTitle": "3-way overlays & folder name",
+      "overlayModesBody": "Set each overlay to Off, On tap, or On — now including the folder name and full capture date with day.",
+      "subfolderSearchTitle": "Subfolder search & auto-sync",
+      "subfolderSearchBody": "All on / All off controls, live search from 10 folders up, and automatic sync after editing a source.",
+      "touchGesturesTitle": "Swipe, zoom & brightness gestures",
+      "touchGesturesBody": "Reliable multi-touch swiping, 2-finger pinch-to-zoom (1×–4×), and vertical swiping for screen brightness."
+    }
+  },
+  "momentWindow": {
+    "min15": "±15 min",
+    "hour1": "±1 h",
+    "hour6": "±6 h",
+    "sameDay": "Same day"
+  },
+  "moment": {
+    "stripTitle": "From the same moment",
+    "openStrip": "Show photos from the same moment"
   }
 }

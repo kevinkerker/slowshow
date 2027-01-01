@@ -224,6 +224,7 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
         :key="source.id"
         :source="source"
         :photo-count="store.counts[source.id] ?? 0"
+        :video-count="store.videoCounts[source.id] ?? 0"
         :syncing="store.isSyncing(source.id)"
         :progress="store.progressFor(source.id)"
         :error="store.errorFor(source.id)"
@@ -291,6 +292,7 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-bottom: 14px;
   flex-grow: 1;
   min-height: 0;
   padding-bottom: 8px;

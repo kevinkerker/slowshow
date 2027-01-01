@@ -26,6 +26,7 @@ export const useConfigStore = defineStore('config', () => {
   const config = ref<AppConfig | null>(null)
   const stats = ref<CacheStats | null>(null)
   const counts = ref<Record<string, number>>({})
+  const videoCounts = ref<Record<string, number>>({})
   const display = ref<DisplayState | null>(null)
   /** Quellen, deren Abgleich diese Ansicht selbst angestoßen hat (E-43). */
   const syncing = ref<Set<string>>(new Set())
@@ -148,6 +149,7 @@ export const useConfigStore = defineStore('config', () => {
   async function refreshStats() {
     stats.value = await api.cacheStats()
     counts.value = await api.sourceCounts()
+    videoCounts.value = await api.sourceVideoCounts().catch(() => ({}))
   }
 
   /**
@@ -230,6 +232,7 @@ export const useConfigStore = defineStore('config', () => {
     config,
     stats,
     counts,
+    videoCounts,
     display,
     syncing,
     lastReport,

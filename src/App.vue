@@ -12,15 +12,24 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SsConfirmHost from '@/components/SsConfirmHost.vue'
+import WhatsNewModal from '@/components/WhatsNewModal.vue'
 import { installConfirmGuard } from '@/composables/useConfirm'
 import { useConfigStore } from '@/stores/config'
 import { keepAwake, releaseAwake } from '@/lib/wake'
 import { dimOpacity as computeDim } from '@/lib/dim'
 import { retryUntilResolved } from '@/lib/retry'
-import { applyOrientation, reportDisplaySize, setFrameOrientation } from '@/lib/api'
+import { appVersion, applyOrientation, reportDisplaySize, setFrameOrientation } from '@/lib/api'
+import { checkWhatsNew, setLastSeenVersion, type ReleaseNote } from '@/lib/whatsNew'
 
 const store = useConfigStore()
 const loaded = ref(false)
+const whatsNewReleases = ref<ReleaseNote[]>([])
+const whatsNewVersion = ref('')
+
+function closeWhatsNew() {
+  if (whatsNewVersion.value) setLastSeenVersion(whatsNewVersion.value)
+  whatsNewReleases.value = []
+}
 
 // Zurück-Taste bricht eine offene Rückfrage ab, statt die Einstellungen zu
 // verlassen (E-59).
@@ -76,6 +85,15 @@ onMounted(async () => {
   // Displaygröße einmalig melden, damit das Backend Fotos nicht größer
   // aufbereitet als der Schirm (NF-12, R-03).
   void reportDisplaySize()
+  void appVersion()
+    .then((version) => {
+      const releases = checkWhatsNew(version)
+      if (releases.length > 0) {
+        whatsNewVersion.value = version
+        whatsNewReleases.value = releases
+      }
+    })
+    .catch(() => {})
   portraitQuery.addEventListener('change', reportOrientation)
   await keepAwake()
 })
@@ -96,6 +114,12 @@ onBeforeUnmount(async () => {
     <RouterView v-if="loaded" />
 
     <SsConfirmHost />
+
+    <WhatsNewModal
+      v-if="whatsNewReleases.length > 0"
+      :releases="whatsNewReleases"
+      @close="closeWhatsNew"
+    />
 
     <!-- Liegt über allem, fängt aber keine Berührungen ab: der Rahmen muss
          auch im abgedunkelten Zustand aufweckbar bleiben (FA-41, FA-55). -->

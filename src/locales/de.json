@@ -92,6 +92,8 @@
     "nextcloud": "Nextcloud",
     "photos": "{n} Foto | {n} Fotos",
     "photosCached": "{n} Foto im Cache | {n} Fotos im Cache",
+    "videos": "{n} Video | {n} Videos",
+    "videosCached": "{n} Video im Cache | {n} Videos im Cache",
     "neverSynced": "noch nie synchronisiert",
     "lastSync": "zuletzt synchronisiert {when}",
     "syncEvery": "Sync alle {interval}",
@@ -289,6 +291,8 @@
     "overlayLayoutHint": "Blöcke per Ziehen oder Tippen in eine der 6 Zonen setzen.",
     "clockScale": "Größe: Uhr & Datum",
     "captionScale": "Größe: Bildinfos",
+    "momentWindow": "Zeitfenster Moment-Streifen",
+    "momentWindowHint": "Wie nah am Aufnahmedatum des aktuellen Fotos Nachbarbilder gesucht werden.",
     "quarantineHint": "Hinweis auf wartende Fotos",
     "quarantineHintHint": "Zeigt am Rahmen, wenn Fotos von unbekannten Absendern auf Freigabe warten.",
     "pixelShift": "Einbrennschutz",
@@ -464,5 +468,56 @@
   "overlayBlock": {
     "clock": "Uhr & Datum",
     "caption": "Bildinfos"
+  },
+  "whatsNew": {
+    "title": "Was ist neu?",
+    "button": "Neuigkeiten",
+    "versionHeading": "Version {version}",
+    "close": "Schließen",
+    "autoCloseHint": "Schließt automatisch nach 60 Sekunden",
+    "v1_8": {
+      "momentStripTitle": "Moment-Streifen (Nachbarbilder)",
+      "momentStripBody": "Das Moment-Symbol in der Info-Leiste klappt bis zu 10 Bilder aus demselben Zeitfenster (±15 Min bis gleicher Tag) als Großvorschau auf.",
+      "twoStepTapTitle": "2-Stufen-Blätter-Tipp",
+      "twoStepTapBody": "Bei aktiven „Bei Tipp“-Infos öffnet der erste Tipp die Info-Leiste (8 s), erst der zweite Tipp blättert; Wischen blättert sofort.",
+      "whatsNewPopupTitle": "Neuigkeiten nach Updates & Video-Zähler",
+      "whatsNewPopupBody": "Zeigt Neuerungen nach einem Update einmalig an (jederzeit unter System abrufbar) und weist Fotos und Videos getrennt aus."
+    },
+    "v1_7": {
+      "overlayLayoutTitle": "Overlay-Layout im 6-Zonen-Canvas",
+      "overlayLayoutBody": "Uhr & Datum sowie Bildinfos per Ziehen oder Tippen in eine der 6 Zonen setzen; der Rand-Scrim folgt automatisch.",
+      "overlaySizesTitle": "Drei Größenstufen für Einblendungen",
+      "overlaySizesBody": "Uhr & Datum sowie Bildinfos unabhängig auf Klein, Standard oder Groß einstellen."
+    },
+    "v1_6": {
+      "geoLocationTitle": "Aufnahmeort aus EXIF-GPS",
+      "geoLocationBody": "Offline-Ortsname (Stadt, Land) direkt im Bild, dreistufig schaltbar und mit optionalem Nachlesen für Bestandsfotos.",
+      "osmMapTitle": "OpenStreetMap-Karte im Bild",
+      "osmMapBody": "Ein Tipp auf den Ortsnamen öffnet eine In-App-Karte mit Pin und automatischer Rückkehr nach 60 Sekunden."
+    },
+    "v1_5": {
+      "videoPlaybackTitle": "Videowiedergabe in der Diashow",
+      "videoPlaybackBody": "MP4, MOV und WebM werden stumm bis 60 Sekunden direkt aus dem Cache abgespielt (Ton per Tipp, Größenlimit wählbar).",
+      "videoPerSourceTitle": "Videos pro Quelle schaltbar",
+      "videoPerSourceBody": "Zusätzlich zum globalen Standard lässt sich die Videowiedergabe je Quelle gezielt aktivieren oder ausnehmen."
+    },
+    "v1_4": {
+      "overlayModesTitle": "Dreistufige Overlays & Ordnername",
+      "overlayModesBody": "Alle Einblendungen einzeln auf „Aus“, „Bei Tipp“ oder „An“ stellen — neu mit Ordnername und Aufnahmedatum inkl. Tag.",
+      "subfolderSearchTitle": "Unterordner-Suche & Auto-Sync",
+      "subfolderSearchBody": "„Alle an / Alle aus“, Live-Suche ab 10 Ordnern und automatischer Abgleich nach Änderungen an einer Quelle.",
+      "touchGesturesTitle": "Wisch-, Zoom- und Helligkeitsgesten",
+      "touchGesturesBody": "Verbessertes Multi-Touch-Wischen, 2-Finger-Zoom (1×–4×) und vertikales Wischen für die Displayhelligkeit."
+    }
+  },
+  "momentWindow": {
+    "min15": "±15 Min",
+    "hour1": "±1 Std",
+    "hour6": "±6 Std",
+    "sameDay": "Gleicher Tag"
+  },
+  "moment": {
+    "stripTitle": "Aus demselben Moment",
+    "openStrip": "Bilder aus demselben Moment anzeigen"
   }
 }

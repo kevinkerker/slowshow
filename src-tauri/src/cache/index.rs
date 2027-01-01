@@ -272,6 +272,88 @@ impl CacheIndex {
             .count()
     }
 
+    /// Anzahl gecachter Videos einer Quelle (E-88).
+    pub fn video_count_for_source(&self, source_id: &str) -> usize {
+        self.entries
+            .values()
+            .filter(|e| e.source_id == source_id && e.is_video())
+            .count()
+    }
+
+    /// Bis zu `limit` chronologisch sortierte Nachbarbilder rund um `id` im
+    /// gewählten Zeitfenster (E-91). Liefert leer, wenn das aktuelle Bild kein
+    /// Aufnahmedatum hat oder keine weiteren Nachbarbilder existieren.
+    pub fn nearby_photos(
+        &self,
+        id: &str,
+        enabled_sources: &HashSet<String>,
+        half_window_secs: Option<i64>,
+        limit: usize,
+    ) -> Vec<CacheEntry> {
+        let Some(anchor) = self.entries.get(id) else {
+            return Vec::new();
+        };
+        let Some(anchor_ts) = anchor.taken_at else {
+            return Vec::new();
+        };
+        if limit == 0 {
+            return Vec::new();
+        }
+
+        let same_utc_day = |ts: i64| -> bool {
+            use chrono::{DateTime, Utc};
+            match (
+                DateTime::<Utc>::from_timestamp(anchor_ts, 0),
+                DateTime::<Utc>::from_timestamp(ts, 0),
+            ) {
+                (Some(a), Some(b)) => a.date_naive() == b.date_naive(),
+                _ => false,
+            }
+        };
+
+        let mut matches: Vec<&CacheEntry> = self
+            .entries
+            .values()
+            .filter(|e| {
+                !e.excluded
+                    && !e.is_quarantined()
+                    && !e.is_video()
+                    && enabled_sources.contains(&e.source_id)
+            })
+            .filter(|e| {
+                let Some(ts) = e.taken_at else {
+                    return false;
+                };
+                match half_window_secs {
+                    Some(secs) => (ts - anchor_ts).abs() <= secs,
+                    None => same_utc_day(ts),
+                }
+            })
+            .collect();
+
+        // Erst ab mindestens einem weiteren Foto sinnvoll.
+        if matches.len() <= 1 {
+            return Vec::new();
+        }
+
+        // Die zeitlich nächsten `limit` Bilder rund um das Ankerbild wählen.
+        matches.sort_by(|a, b| {
+            let da = (a.taken_at.unwrap_or(0) - anchor_ts).abs();
+            let db = (b.taken_at.unwrap_or(0) - anchor_ts).abs();
+            da.cmp(&db).then(a.id.cmp(&b.id))
+        });
+        matches.truncate(limit);
+
+        // Für den Filmstreifen chronologisch sortieren.
+        matches.sort_by(|a, b| {
+            a.taken_at
+                .unwrap_or(0)
+                .cmp(&b.taken_at.unwrap_or(0))
+                .then(a.id.cmp(&b.id))
+        });
+        matches.into_iter().cloned().collect()
+    }
+
     /// Vergibt einen freien Dateinamen für einen Schlüssel.
     ///
     /// Ein bereits vorhandener Eintrag für denselben Schlüssel behält seinen
@@ -725,5 +807,32 @@ mod tests {
         assert!(back.by_source_path("src", "foto/1.jpg").is_none());
         back.rebuild_lookup();
         assert_eq!(back.by_source_path("src", "foto/1.jpg").unwrap().id, "a1");
+    }
+
+    #[test]
+    fn nearby_photos_findet_chronologische_nachbarn_im_fenster_e_91() {
+        let mk = |id: &str, ts: Option<i64>| {
+            let mut e = entry(id, "s1", &format!("{id}.jpg"), 100, 0);
+            e.taken_at = ts;
+            e
+        };
+        let base = 1_700_000_000;
+        let idx = index_with(vec![
+            mk("early", Some(base - 7200)), // 2h davor -> draussen bei +-1h
+            mk("p1", Some(base - 1800)),    // -30m
+            mk("anchor", Some(base)),
+            mk("p2", Some(base + 600)),     // +10m
+            mk("undated", None),
+        ]);
+        let enabled: HashSet<String> = ["s1".to_string()].into_iter().collect();
+
+        let res = idx.nearby_photos("anchor", &enabled, Some(3600), 10);
+        let ids: Vec<&str> = res.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, vec!["p1", "anchor", "p2"]);
+
+        // Ohne Datum -> leer
+        assert!(idx.nearby_photos("undated", &enabled, Some(3600), 10).is_empty());
+        // Nur 1 Treffer (kein Nachbar) -> leer
+        assert!(idx.nearby_photos("early", &enabled, Some(3600), 10).is_empty());
     }
 }
