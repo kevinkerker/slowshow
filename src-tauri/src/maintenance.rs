@@ -690,6 +690,8 @@ mod tests {
             longitude: None,
             location_city: None,
             location_country: None,
+            focal_x: None,
+            focal_y: None,
             width: 100,
             height: 100,
             bytes: 10,

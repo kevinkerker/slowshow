@@ -27,6 +27,7 @@ import type {
 
 const OVERLAY_MODES: OverlayVisibility[] = ['off', 'onTap', 'on']
 const MOMENT_WINDOWS: MomentWindow[] = ['min15', 'hour1', 'hour6', 'sameDay']
+const MOMENT_LIMITS = [10, 30, 50] as const
 const VIDEO_SIZE_OPTIONS = [25, 50, 100, 250, 500].map((mb) => mb * 1024 * 1024)
 
 const { t } = useI18n()
@@ -347,6 +348,14 @@ function orderLabel(order: PlayOrder): string {
           </button>
         </div>
       </SettingRow>
+
+      <SettingRow :label="t('show.smartCrop')" :hint="t('show.smartCropHint')">
+        <ToggleSwitch
+          :model-value="cfg.smartCrop ?? true"
+          :label="t('show.smartCrop')"
+          @update:model-value="(v) => store.patch((d) => (d.smartCrop = v))"
+        />
+      </SettingRow>
     </section>
 
     <!-- Wartung F1–F3 (E-31): Statistik und Durchlauf stehen bei der
@@ -630,6 +639,20 @@ function orderLabel(order: PlayOrder): string {
             @click="store.patch((d) => (d.overlays.momentWindow = w))"
           >
             {{ t(`momentWindow.${w}`) }}
+          </button>
+        </div>
+      </SettingRow>
+
+      <SettingRow :label="t('show.momentLimit')" :hint="t('show.momentLimitHint')">
+        <div class="ss-segmented">
+          <button
+            v-for="n in MOMENT_LIMITS"
+            :key="n"
+            class="ss-segment"
+            :class="{ active: (cfg.overlays.momentLimit ?? 10) === n }"
+            @click="store.patch((d) => (d.overlays.momentLimit = n))"
+          >
+            {{ n }}
           </button>
         </div>
       </SettingRow>

@@ -430,6 +430,36 @@ impl Cache {
         std::fs::read(self.image_path(id)).ok()
     }
 
+    /// Berechnet den Fokuspunkt eines gecachten Fotos lazy nach (E-92).
+    ///
+    /// Bestandsbilder von vor E-92 erhalten so beim ersten Prefetch/Anzeigen
+    /// ohne Netzwerk-Traffic ihren dauerhaften Fokuspunkt im Index. Videos
+    /// liefern `None`.
+    pub fn ensure_focal(&mut self, id: &str) -> Option<(f32, f32)> {
+        let entry = self.index.get(id)?;
+        if entry.is_video() {
+            return None;
+        }
+        if let (Some(x), Some(y)) = (entry.focal_x, entry.focal_y) {
+            return Some((x, y));
+        }
+        let bytes = std::fs::read(self.image_path(id)).ok()?;
+        let img = match image::load_from_memory(&bytes) {
+            Ok(i) => i,
+            Err(e) => {
+                log::warn!("Fokuspunkt für {id} nicht berechenbar: {e}");
+                return None;
+            }
+        };
+        let fp = crate::focal::compute_focal(&img);
+        if let Some(entry) = self.index.get_mut(id) {
+            entry.focal_x = Some(fp.x);
+            entry.focal_y = Some(fp.y);
+            self.dirty = true;
+        }
+        Some((fp.x, fp.y))
+    }
+
     /// Legt ein unverändertes Video ab und aktualisiert den Index (FA-11, E-88).
     #[allow(clippy::too_many_arguments)]
     pub fn store_video(
@@ -468,6 +498,8 @@ impl Cache {
             longitude: None,
             location_city: None,
             location_country: None,
+            focal_x: None,
+            focal_y: None,
             width: 0,
             height: 0,
             bytes: bytes.len() as u64,
@@ -532,6 +564,8 @@ impl Cache {
             longitude: prepared.longitude,
             location_city: geo.as_ref().map(|g| g.city.clone()),
             location_country: geo.map(|g| g.country_code),
+            focal_x: prepared.focal_x,
+            focal_y: prepared.focal_y,
             width: prepared.width,
             height: prepared.height,
             bytes: prepared.bytes.len() as u64,
@@ -696,6 +730,8 @@ mod tests {
             taken_at: Some(1700),
             latitude: None,
             longitude: None,
+            focal_x: None,
+            focal_y: None,
         }
     }
 
@@ -718,6 +754,8 @@ mod tests {
             taken_at: Some(1700),
             latitude: None,
             longitude: None,
+            focal_x: None,
+            focal_y: None,
         }
     }
 
@@ -789,6 +827,52 @@ mod tests {
         assert_eq!(cache.stats(1000).thumb_bytes, 0);
         let thumb = cache.read_or_make_thumb(&entry.id).unwrap();
         assert_eq!(cache.stats(1000).thumb_bytes, thumb.len() as u64);
+    }
+
+    #[test]
+    fn ensure_focal_berechnet_und_speichert_lazy_e_92() {
+        let dir = TempDir::new("focal-lazy");
+        let mut cache = Cache::open(dir.path()).unwrap();
+        let entry = cache
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(320, 240),
+                None,
+                None,
+                None,
+                100,
+            )
+            .unwrap();
+        assert_eq!(entry.focal_x, None);
+        assert_eq!(entry.focal_y, None);
+
+        let (x, y) = cache.ensure_focal(&entry.id).expect("Fokuspunkt");
+        assert!(x.is_finite() && (0.0..=1.0).contains(&x));
+        assert!(y.is_finite() && (0.0..=1.0).contains(&y));
+        assert_eq!(cache.index().get(&entry.id).unwrap().focal_x, Some(x));
+        assert_eq!(cache.index().get(&entry.id).unwrap().focal_y, Some(y));
+
+        // Zweiter Aufruf liest direkt aus dem Index ohne Datei.
+        std::fs::remove_file(cache.image_path(&entry.id)).unwrap();
+        assert_eq!(cache.ensure_focal(&entry.id), Some((x, y)));
+
+        // Videos erhalten keinen Fokuspunkt.
+        let vid = cache
+            .store_video(
+                "s1",
+                "clip.mp4",
+                "clip.mp4",
+                &[0u8; 32],
+                "video/mp4",
+                None,
+                None,
+                None,
+                100,
+            )
+            .unwrap();
+        assert_eq!(cache.ensure_focal(&vid.id), None);
     }
 
     #[test]
@@ -1086,6 +1170,8 @@ mod sender_tests {
                     taken_at: Some(1700),
                     latitude: None,
                     longitude: None,
+                    focal_x: None,
+                    focal_y: None,
                 },
                 None,
                 None,

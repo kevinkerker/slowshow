@@ -101,6 +101,8 @@ class MainActivity : TauriActivity() {
      */
     override fun onWebViewCreate(webView: WebView) {
         super.onWebViewCreate(webView)
+        // E-88: Videowiedergabe in der Diashow soll ohne vorherige Berührung starten.
+        webView.settings.mediaPlaybackRequiresUserGesture = false
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, false)
         }

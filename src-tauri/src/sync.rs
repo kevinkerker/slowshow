@@ -600,6 +600,8 @@ mod tests {
             taken_at: None,
             latitude: None,
             longitude: None,
+            focal_x: None,
+            focal_y: None,
         }
     }
 

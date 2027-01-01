@@ -446,6 +446,8 @@ mod tests {
             longitude: None,
             location_city: None,
             location_country: None,
+            focal_x: None,
+            focal_y: None,
             width: 1920,
             height: 1080,
             bytes: 100,

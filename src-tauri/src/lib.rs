@@ -25,6 +25,7 @@ pub mod commands;
 pub mod config;
 pub mod control;
 pub mod decode;
+pub mod focal;
 pub mod geo;
 pub mod mail;
 pub mod maintenance;

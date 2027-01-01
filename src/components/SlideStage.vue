@@ -33,6 +33,8 @@ const props = defineProps<{
   playing?: boolean
   /** Videoton stummgeschaltet (Standard true, E-88). */
   muted?: boolean
+  /** Normierte Fokuspunkte je Bild-ID fuer Smart Crop & Ken Burns (E-92). */
+  focalPoints?: Record<string, { x: number; y: number }>
 }>()
 
 const emit = defineEmits<{
@@ -82,12 +84,39 @@ const layers = ref<[Layer, Layer]>([
 const front = ref(0)
 let generation = 0
 
+/** Merkt sich die letzten Fokuspunkte der aktiven Ebenen, damit beim
+ * Ueberblenden das ausblendende Bild nicht kurz zur Mitte springt (E-92). */
+const lastFocal = ref<Record<string, { x: number; y: number }>>({})
+
+watch(
+  () => props.focalPoints,
+  (next) => {
+    if (!next) return
+    for (const [id, fp] of Object.entries(next)) {
+      lastFocal.value[id] = fp
+    }
+  },
+  { immediate: true, deep: true },
+)
+
+function focalStyle(id: string) {
+  const fp = props.focalPoints?.[id] ?? lastFocal.value[id]
+  const x = fp ? Math.round(fp.x * 1000) / 10 : 50
+  const y = fp ? Math.round(fp.y * 1000) / 10 : 50
+  const pos = `${x}% ${y}%`
+  return {
+    objectPosition: pos,
+    transformOrigin: pos,
+  }
+}
+
 watch(
   () => props.slide,
   async (next) => {
     if (!next) {
       layers.value[0].slide = null
       layers.value[1].slide = null
+      lastFocal.value = {}
       return
     }
     // Erstes Bild ohne Überblendung — sonst startet die App mit einem
@@ -96,11 +125,29 @@ watch(
     const back = isFirst ? front.value : 1 - front.value
 
     layers.value[back] = { slide: next, generation: ++generation }
+    // Cache auf die aktuell in den beiden Ebenen verwendeten Ids begrenzen.
+    const activeIds = new Set([...idsOf(layers.value[0].slide), ...idsOf(layers.value[1].slide)])
+    for (const id of Object.keys(lastFocal.value)) {
+      if (!activeIds.has(id)) delete lastFocal.value[id]
+    }
     await nextTick()
     front.value = back
   },
   { immediate: true },
 )
+
+/** Transparentes 1x1-GIF verhindert den verzerrten Android-WebView-Default-Play-Button. */
+const TRANSPARENT_POSTER =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+
+function onVideoCanPlay(e: Event) {
+  const el = e.currentTarget as HTMLVideoElement | null
+  if (!el) return
+  el.muted = props.muted ?? true
+  if (props.playing !== false) {
+    void el.play().catch(() => {})
+  }
+}
 
 function idsOf(slide: Slide | null): string[] {
   if (!slide) return []
@@ -129,11 +176,13 @@ function idsOf(slide: Slide | null): string[] {
               class="photo"
               :class="props.fitMode"
               :src="stageUrl(id, props.liveFrame)"
+              :poster="TRANSPARENT_POSTER"
               :muted="props.muted ?? true"
               autoplay
               playsinline
               preload="auto"
               draggable="false"
+              @canplay="onVideoCanPlay"
               @ended="emit('videoEnded')"
               @error="emit('videoError')"
             />
@@ -141,6 +190,7 @@ function idsOf(slide: Slide | null): string[] {
               v-else
               class="photo"
               :class="[props.fitMode, { 'ken-burns': props.kenBurns && !zoomed }]"
+              :style="focalStyle(id)"
               :src="stageUrl(id, props.liveFrame)"
               alt=""
               decoding="async"

@@ -118,14 +118,14 @@ describe('getReleasesSince & getCurrentReleaseNotes', () => {
   })
 
   it('liefert für den manuellen Aufruf die aktuelle Version', () => {
+    expect(getCurrentReleaseNotes('1.9.0').map((r) => r.version)).toEqual(['1.9'])
     expect(getCurrentReleaseNotes('1.8.0').map((r) => r.version)).toEqual(['1.8'])
-    expect(getCurrentReleaseNotes('1.7.0').map((r) => r.version)).toEqual(['1.7'])
     expect(getCurrentReleaseNotes('1.5.1').map((r) => r.version)).toEqual(['1.5'])
-    expect(getCurrentReleaseNotes('1.9.0').map((r) => r.version)).toEqual(['1.8'])
+    expect(getCurrentReleaseNotes('1.10.0').map((r) => r.version)).toEqual(['1.9'])
   })
 
   it('verweist in allen Einträgen auf vorhandene i18n-Schlüssel in DE und EN', () => {
-    expect(RELEASE_NOTES.map((r) => r.version)).toEqual(['1.8', '1.7', '1.6', '1.5', '1.4'])
+    expect(RELEASE_NOTES.map((r) => r.version)).toEqual(['1.9', '1.8', '1.7', '1.6', '1.5', '1.4'])
     for (const release of RELEASE_NOTES) {
       expect(release.items.length).toBeGreaterThan(0)
       for (const item of release.items) {

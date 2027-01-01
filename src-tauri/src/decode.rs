@@ -49,6 +49,10 @@ pub struct Prepared {
     pub latitude: Option<f64>,
     /// EXIF-GPS-Längengrad in Dezimalgrad (E-89).
     pub longitude: Option<f64>,
+    /// Normierter Fokuspunkt X in `0.0..=1.0` fuer Smart Crop (E-92).
+    pub focal_x: Option<f32>,
+    /// Normierter Fokuspunkt Y in `0.0..=1.0` fuer Smart Crop (E-92).
+    pub focal_y: Option<f32>,
 }
 
 // ── Formaterkennung ──────────────────────────────────────────────────────────
@@ -418,6 +422,8 @@ pub fn prepare(
         img.resize_exact(tw, th, image::imageops::FilterType::Lanczos3)
     };
 
+    let focal = crate::focal::compute_focal(&img);
+
     let rgb = img.into_rgb8();
     let mut out = Vec::with_capacity((tw as usize * th as usize) / 4);
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality).write_image(
@@ -434,6 +440,8 @@ pub fn prepare(
         taken_at: exif.taken_at,
         latitude: exif.latitude,
         longitude: exif.longitude,
+        focal_x: Some(focal.x),
+        focal_y: Some(focal.y),
     })
 }
 

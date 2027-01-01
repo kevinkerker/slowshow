@@ -266,6 +266,8 @@
     "fitContainHint": "Das ganze Bild bleibt sichtbar",
     "fitCover": "Formatfüllend",
     "fitCoverHint": "Bildschirm füllen, Ränder beschneiden",
+    "smartCrop": "Intelligenter Bildausschnitt",
+    "smartCropHint": "Richtet Ausschnitt, Paar-Modus und Ken Burns automatisch an Gesichtern und Motiven aus (100 % offline).",
     "transition": "Weiche Überblendung",
     "transitionDuration": "Dauer der Überblendung",
     "kenBurns": "Langsames Zoomen (Ken Burns)",
@@ -293,6 +295,8 @@
     "captionScale": "Größe: Bildinfos",
     "momentWindow": "Zeitfenster Moment-Streifen",
     "momentWindowHint": "Wie nah am Aufnahmedatum des aktuellen Fotos Nachbarbilder gesucht werden.",
+    "momentLimit": "Anzahl im Moment-Streifen",
+    "momentLimitHint": "Wie viele Nachbarbilder höchstens im Moment-Streifen angezeigt werden.",
     "quarantineHint": "Hinweis auf wartende Fotos",
     "quarantineHintHint": "Zeigt am Rahmen, wenn Fotos von unbekannten Absendern auf Freigabe warten.",
     "pixelShift": "Einbrennschutz",
@@ -475,6 +479,14 @@
     "versionHeading": "Version {version}",
     "close": "Schließen",
     "autoCloseHint": "Schließt automatisch nach 60 Sekunden",
+    "v1_9": {
+      "smartCropTitle": "Intelligenter Bildausschnitt (Smart Crop)",
+      "smartCropBody": "Offline-Gesichtserkennung (UltraFace-320) und Saliency-Fallback richten Ausfüllen, Paar-Modus und Ken Burns automatisch auf Gesichter und Motive aus.",
+      "momentLimitTitle": "Moment-Streifen mit 10, 30 oder 50 Bildern",
+      "momentLimitBody": "Die maximale Anzahl Nachbarbilder im Moment-Streifen lässt sich jetzt unter Diashow flexibel wählen.",
+      "videoAutoplayTitle": "Zuverlässiger Video-Start auf Android",
+      "videoAutoplayBody": "Erlaubt stummes Autoplay direkt in der Android-WebView ohne verzerrtes Standard-Play-Symbol."
+    },
     "v1_8": {
       "momentStripTitle": "Moment-Streifen (Nachbarbilder)",
       "momentStripBody": "Das Moment-Symbol in der Info-Leiste klappt bis zu 10 Bilder aus demselben Zeitfenster (±15 Min bis gleicher Tag) als Großvorschau auf.",

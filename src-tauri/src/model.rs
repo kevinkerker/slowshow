@@ -291,6 +291,10 @@ fn default_caption_zone() -> OverlayZone {
     OverlayZone::BottomRight
 }
 
+fn default_moment_limit() -> u32 {
+    10
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OverlayConfig {
@@ -341,6 +345,9 @@ pub struct OverlayConfig {
     /// Zeitfenster für den Moment-Streifen (E-91).
     #[serde(default)]
     pub moment_window: MomentWindow,
+    /// Maximale Anzahl Bilder im Moment-Streifen (E-91: 10 / 30 / 50).
+    #[serde(default = "default_moment_limit")]
+    pub moment_limit: u32,
 }
 
 impl Default for OverlayConfig {
@@ -362,6 +369,7 @@ impl Default for OverlayConfig {
             clock_scale: OverlayScale::Medium,
             caption_scale: OverlayScale::Medium,
             moment_window: MomentWindow::Hour1,
+            moment_limit: 10,
         }
     }
 }
@@ -650,6 +658,9 @@ pub struct AppConfig {
     /// Langsames Zoomen/Schwenken (FA-10).
     #[serde(default)]
     pub ken_burns: bool,
+    /// Intelligenter Bildausschnitt via Gesichtserkennung & Saliency (E-92).
+    #[serde(default = "default_true")]
+    pub smart_crop: bool,
     /// Kurze Videoclips (MP4, MOV, WebM) in der Diashow abspielen (FA-11, E-88).
     #[serde(default)]
     pub include_videos: bool,
@@ -713,6 +724,7 @@ impl Default for AppConfig {
             smart_home: SmartHomeConfig::default(),
             pair_mode: false,
             ken_burns: false,
+            smart_crop: true,
             include_videos: false,
             max_video_bytes: default_max_video_bytes(),
             protect_settings: true,
@@ -770,6 +782,8 @@ impl AppConfig {
                 OverlayZone::BottomRight
             };
         }
+        // E-91: Anzahl Bilder im Moment-Streifen auf 10..=50 begrenzen.
+        self.overlays.moment_limit = self.overlays.moment_limit.clamp(10, 50);
         for s in &mut self.sources {
             s.sync_interval_minutes = s.sync_interval_minutes.clamp(5, 10_080);
             // E-70: die abgeleiteten Werte festschreiben, damit die Datei ab

@@ -168,13 +168,43 @@ pub fn is_playing(state: State<'_, AppState>) -> bool {
 /// Die als Nächstes anzuzeigenden Bilder — das Frontend lädt sie vor (FA-31).
 #[tauri::command]
 pub fn prefetch_window(state: State<'_, AppState>) -> Vec<String> {
-    state.prefetch_window()
+    let ids = state.prefetch_window();
+    if state.config_snapshot().smart_crop {
+        if let Ok(mut cache) = state.cache.lock() {
+            let mut updated = false;
+            for id in &ids {
+                let needs = cache
+                    .index()
+                    .get(id)
+                    .is_some_and(|e| !e.is_video() && e.focal_x.is_none());
+                if needs && cache.ensure_focal(id).is_some() {
+                    updated = true;
+                }
+            }
+            if updated {
+                let _ = cache.flush();
+            }
+        }
+    }
+    ids
 }
 
-/// Metadaten eines Bildes für die Einblendungen (FA-07).
+/// Metadaten eines Bildes für die Einblendungen (FA-07) und Smart Crop (E-92).
 #[tauri::command]
 pub fn image_info(state: State<'_, AppState>, id: String) -> Option<CacheEntry> {
-    state.cache.lock().ok()?.index().get(&id).cloned()
+    let smart_crop = state.config_snapshot().smart_crop;
+    let mut cache = state.cache.lock().ok()?;
+    if smart_crop {
+        let needs = cache
+            .index()
+            .get(&id)
+            .is_some_and(|e| !e.is_video() && e.focal_x.is_none());
+        if needs {
+            cache.ensure_focal(&id);
+            let _ = cache.flush();
+        }
+    }
+    cache.index().get(&id).cloned()
 }
 
 /// Bild aus der Diashow nehmen, ohne es an der Quelle zu löschen (FA-30).
@@ -1069,7 +1099,7 @@ pub fn nearby_photos(state: State<'_, AppState>, id: String) -> Vec<CacheEntry> 
         &id,
         &enabled,
         config.overlays.moment_window.half_window_secs(),
-        10,
+        config.overlays.moment_limit.clamp(10, 50) as usize,
     )
 }
 
@@ -1667,6 +1697,8 @@ mod tests {
             longitude: None,
             location_city: None,
             location_country: None,
+            focal_x: None,
+            focal_y: None,
             width: 10,
             height: 10,
             bytes: 1,

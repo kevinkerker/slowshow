@@ -135,6 +135,21 @@ const currentEntry = computed(() => {
   return id ? (show.info[id] ?? null) : null
 })
 
+/** Normierte Fokuspunkte pro sichtbarer Bild-ID (E-92). */
+const focalPoints = computed<Record<string, { x: number; y: number }>>(() => {
+  const out: Record<string, { x: number; y: number }> = {}
+  const enabled = cfg.value?.smartCrop ?? true
+  for (const id of show.currentIds) {
+    const entry = show.info[id]
+    if (enabled && entry?.focalX != null && entry?.focalY != null) {
+      out[id] = { x: entry.focalX, y: entry.focalY }
+    } else {
+      out[id] = { x: 0.5, y: 0.5 }
+    }
+  }
+  return out
+})
+
 /** Höchstdauer eines Videos in der Diashow (E-88): 60 s. */
 const VIDEO_MAX_SECONDS = 60
 const currentIsVideo = computed(() => currentEntry.value?.mediaKind === 'video')
@@ -185,7 +200,12 @@ async function loadMomentPhotos(id: string | undefined) {
 }
 
 watch(
-  () => [currentEntry.value?.id, cfg.value?.overlays.momentWindow] as const,
+  () =>
+    [
+      currentEntry.value?.id,
+      cfg.value?.overlays.momentWindow,
+      cfg.value?.overlays.momentLimit,
+    ] as const,
   ([id]) => {
     void loadMomentPhotos(id)
   },
@@ -505,6 +525,7 @@ onBeforeUnmount(() => {
       :is-video="currentIsVideo"
       :playing="videoPlaying"
       :muted="videoMuted"
+      :focal-points="focalPoints"
       @video-ended="onVideoEnded"
       @video-error="onVideoError"
     />

@@ -44,6 +44,7 @@ const CONFIG = {
   upnp: { enabled: true, port: 8128, udn: 'uuid:test', friendlyName: 'Slowshow' },
   pairMode: true,
   kenBurns: false,
+  smartCrop: true,
   includeVideos: false,
   maxVideoBytes: 50 * 1024 * 1024,
   protectSettings: false,

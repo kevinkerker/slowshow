@@ -20,6 +20,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.9',
+    items: [
+      {
+        titleKey: 'whatsNew.v1_9.smartCropTitle',
+        bodyKey: 'whatsNew.v1_9.smartCropBody',
+      },
+      {
+        titleKey: 'whatsNew.v1_9.momentLimitTitle',
+        bodyKey: 'whatsNew.v1_9.momentLimitBody',
+      },
+      {
+        titleKey: 'whatsNew.v1_9.videoAutoplayTitle',
+        bodyKey: 'whatsNew.v1_9.videoAutoplayBody',
+      },
+    ],
+  },
+  {
     version: '1.8',
     items: [
       {

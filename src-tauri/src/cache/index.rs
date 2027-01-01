@@ -82,6 +82,12 @@ pub struct CacheEntry {
     /// ISO-3166-1-Alpha-2-Ländercode (E-89).
     #[serde(default)]
     pub location_country: Option<String>,
+    /// Normierter Fokuspunkt X in `0.0..=1.0` fuer Smart Crop & Ken Burns (E-92).
+    #[serde(default)]
+    pub focal_x: Option<f32>,
+    /// Normierter Fokuspunkt Y in `0.0..=1.0` fuer Smart Crop & Ken Burns (E-92).
+    #[serde(default)]
+    pub focal_y: Option<f32>,
     /// Maße der Cache-Ablage nach Skalierung (NF-12).
     pub width: u32,
     pub height: u32,
@@ -537,6 +543,8 @@ mod tests {
             longitude: None,
             location_city: None,
             location_country: None,
+            focal_x: None,
+            focal_y: None,
             width: 1920,
             height: 1080,
             bytes,

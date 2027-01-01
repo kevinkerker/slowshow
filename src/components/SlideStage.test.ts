@@ -73,4 +73,21 @@ describe('SlideStage — Livebild (E-67)', () => {
     await video.trigger('ended')
     expect(w.emitted('videoEnded')).toHaveLength(1)
   })
+
+  it('setzt object-position und transform-origin aus focalPoints (E-92)', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'f1' } as Slide,
+        fitMode: 'cover',
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: true,
+        focalPoints: { f1: { x: 0.25, y: 0.35 } },
+      },
+    })
+    await w.vm.$nextTick()
+    const img = w.get('.layer.visible img').element as HTMLImageElement
+    expect(img.style.objectPosition).toBe('25% 35%')
+    expect(img.style.transformOrigin).toBe('25% 35%')
+  })
 })

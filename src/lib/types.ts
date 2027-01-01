@@ -101,6 +101,8 @@ export interface OverlayConfig {
   captionScale?: OverlayScale
   /** Zeitfenster für den Moment-Streifen (E-91). */
   momentWindow?: MomentWindow
+  /** Maximale Anzahl Bilder im Moment-Streifen (E-91: 10 / 30 / 50). */
+  momentLimit?: number
 }
 
 /** Zeitfenster für den Moment-Streifen rund um das aktuelle Foto (E-91). */
@@ -292,6 +294,8 @@ export interface AppConfig {
   pairMode: boolean
   /** Langsames Zoomen/Schwenken (FA-10). */
   kenBurns: boolean
+  /** Intelligenter Bildausschnitt via Gesichtserkennung & Saliency (E-92). */
+  smartCrop: boolean
   /** Videoclips (MP4, MOV, WebM) in der Diashow einbeziehen (FA-11, E-88). */
   includeVideos: boolean
   /** Maximale Videogröße in Bytes (E-88, Standard 50 MB). */
@@ -334,6 +338,9 @@ export interface CacheEntry {
   longitude?: number | null
   locationCity?: string | null
   locationCountry?: string | null
+  /** Normierter Fokuspunkt 0.0..=1.0 fuer Smart Crop & Ken Burns (E-92). */
+  focalX?: number | null
+  focalY?: number | null
   width: number
   height: number
   bytes: number
