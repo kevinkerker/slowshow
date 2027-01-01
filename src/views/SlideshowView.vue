@@ -521,6 +521,7 @@ async function rotateCurrent() {
 let unlistenSync: (() => void) | null = null
 
 onMounted(async () => {
+  await api.initMediaServer()
   // Wie das Laden der Konfiguration in App.vue (E-54): scheitert der Start
   // der Diashow, stünde der Rahmen ohne Taktgeber still und sähe aus wie
   // einer, der hängt. Also wiederholen; `dispose` räumt die Hörer eines

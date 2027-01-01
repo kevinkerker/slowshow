@@ -1116,6 +1116,12 @@ pub fn nearby_photos(state: State<'_, AppState>, id: String) -> Vec<CacheEntry> 
     )
 }
 
+/// Lokaler Loopback-Port des Videostreaming-Servers (E-88).
+#[tauri::command]
+pub fn media_server_port(server: State<'_, crate::media_server::MediaServer>) -> u16 {
+    server.port()
+}
+
 /// Legt eine Quelle an (FA-25). Das Passwort wird verschlüsselt abgelegt (NF-05).
 #[tauri::command]
 pub fn add_source(

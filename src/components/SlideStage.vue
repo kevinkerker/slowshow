@@ -9,7 +9,7 @@
  * flüssigen und einer ruckelnden Überblendung auf einem alten Tablet (R-02).
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { stageUrl } from '@/lib/api'
+import { stageUrl, videoUrl } from '@/lib/api'
 import type { StageTransform } from '@/composables/useGestures'
 import type { FitMode, LiveFrame, PortraitMode, Slide } from '@/lib/types'
 
@@ -271,7 +271,7 @@ function idsOf(slide: Slide | null): string[] {
               ref="videoRefs"
               class="photo"
               :class="props.fitMode"
-              :src="urlFor(id)"
+              :src="videoUrl(id)"
               :poster="TRANSPARENT_POSTER"
               :muted="props.muted ?? true"
               autoplay

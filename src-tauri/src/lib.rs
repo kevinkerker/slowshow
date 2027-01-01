@@ -29,6 +29,7 @@ pub mod focal;
 pub mod geo;
 pub mod mail;
 pub mod maintenance;
+pub mod media_server;
 pub mod model;
 pub mod mqtt;
 pub mod orientation;
@@ -194,6 +195,7 @@ pub fn run() {
             commands::source_counts,
             commands::source_video_counts,
             commands::nearby_photos,
+            commands::media_server_port,
             commands::add_source,
             commands::update_source,
             commands::remove_source,
@@ -243,6 +245,7 @@ pub fn run() {
             app.manage(RemoteServer::default());
             app.manage(MqttService::default());
             app.manage(UpnpService::default());
+            app.manage(media_server::MediaServer::start(app.handle().clone()));
             app.manage(BackgroundTasks::default());
             // FA-46: die native Ansicht meldet ihr Schliessen ueber JNI und
             // braucht dafuer den Handle; der Zustand muss vorher stehen.

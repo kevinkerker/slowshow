@@ -221,6 +221,28 @@ export const sourceVideoCounts = (): Promise<Record<string, number>> =>
 export const nearbyPhotos = (id: string): Promise<CacheEntry[]> =>
   invoke('nearby_photos', { id })
 
+let cachedMediaPort = 0
+
+/** Fragt den lokalen Loopback-Port für Videostreaming ab (E-88). */
+export async function initMediaServer(): Promise<number> {
+  if (cachedMediaPort > 0) return cachedMediaPort
+  try {
+    const port = await invoke<number>('media_server_port')
+    if (typeof port === 'number' && port > 0) cachedMediaPort = port
+  } catch {
+    // Im Test-/Mock-Betrieb greift der Fallback auf imageUrl().
+  }
+  return cachedMediaPort
+}
+
+/** URL für Videoclips: nutzt echtes HTTP/1.1 auf 127.0.0.1 (Range-Streaming). */
+export function videoUrl(id: string): string {
+  if (cachedMediaPort > 0) {
+    return `http://127.0.0.1:${cachedMediaPort}/media/${encodeURIComponent(id)}`
+  }
+  return imageUrl(id)
+}
+
 export const addSource = (source: Source, password?: string): Promise<AppConfig> =>
   invoke('add_source', { source, password: password ?? null })
 
