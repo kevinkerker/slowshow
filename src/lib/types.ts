@@ -91,7 +91,27 @@ export interface OverlayConfig {
   showQuarantineHint: boolean
   /** Ziffern oder Zeiger für die Uhr über dem Foto (E-20). */
   clockStyle: ClockStyle
+  /** Position der Gruppe „Uhr & Datum“ (E-90). */
+  clockZone?: OverlayZone
+  /** Position der Gruppe „Bildinfos“ (E-90). */
+  captionZone?: OverlayZone
+  /** Größenstufe der Gruppe „Uhr & Datum“ (E-90). */
+  clockScale?: OverlayScale
+  /** Größenstufe der Gruppe „Bildinfos“ (E-90). */
+  captionScale?: OverlayScale
 }
+
+/** Einrastzone für Overlay-Gruppen (E-90). */
+export type OverlayZone =
+  | 'topLeft'
+  | 'topCenter'
+  | 'topRight'
+  | 'bottomLeft'
+  | 'bottomCenter'
+  | 'bottomRight'
+
+/** Größenstufe für Overlay-Gruppen (E-90: 80 % / 100 % / 130 %). */
+export type OverlayScale = 'small' | 'medium' | 'large'
 
 /** Aktivzeiten und Nachtmodus (FA-52, FA-54). */
 export interface ScheduleConfig {

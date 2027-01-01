@@ -285,6 +285,10 @@
     "showFolderNameHint": "Shows the photo’s direct subfolder (or the source name for root photos).",
     "showLocation": "Location",
     "showLocationHint": "Offline place name from EXIF GPS; tapping the location opens the map.",
+    "overlayLayout": "Position & size",
+    "overlayLayoutHint": "Drag or tap blocks into one of the 6 zones.",
+    "clockScale": "Size: Clock & date",
+    "captionScale": "Size: Photo info",
     "quarantineHint": "Notice about waiting photos",
     "quarantineHintHint": "Shows on the frame when photos from unknown senders await approval.",
     "pixelShift": "Burn-in protection",
@@ -451,5 +455,14 @@
     "close": "Close",
     "offline": "Map requires an internet connection.",
     "autoCloseHint": "Closes automatically after 60 seconds"
+  },
+  "overlayScale": {
+    "small": "Small",
+    "medium": "Medium",
+    "large": "Large"
+  },
+  "overlayBlock": {
+    "clock": "Clock & date",
+    "caption": "Photo info"
   }
 }

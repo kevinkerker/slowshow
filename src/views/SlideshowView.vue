@@ -81,6 +81,26 @@ const showExcludeButton = computed(() =>
   isOverlayVisible(cfg.value?.overlays.showExcludeButton, overlaysRevealed.value),
 )
 
+const clockZone = computed(() => cfg.value?.overlays.clockZone ?? 'bottomLeft')
+const captionZone = computed(() => cfg.value?.overlays.captionZone ?? 'bottomRight')
+const clockVisible = computed(() => showClock.value || showDate.value)
+const captionVisible = computed(
+  () => showFileName.value || showTakenAt.value || showFolderName.value || showLocation.value,
+)
+const isTopZone = (z: string) => z.startsWith('top')
+const hasTopScrim = computed(
+  () =>
+    !!cfg.value &&
+    ((clockVisible.value && isTopZone(clockZone.value)) ||
+      (captionVisible.value && isTopZone(captionZone.value))),
+)
+const hasBottomScrim = computed(
+  () =>
+    !!cfg.value &&
+    ((clockVisible.value && !isTopZone(clockZone.value)) ||
+      (captionVisible.value && !isTopZone(captionZone.value))),
+)
+
 const cfg = computed(() => config.config)
 const active = computed(() => config.display?.slideshowActive ?? true)
 const nightClock = computed(() => config.display?.showNightClock ?? false)
@@ -397,19 +417,17 @@ onBeforeUnmount(() => {
       @video-error="onVideoError"
     />
 
-    <!-- Verlauf für die Lesbarkeit der Einblendungen. Nur dort, wo etwas
-         steht — ein Bild ohne Einblendungen bleibt unangetastet. -->
-    <div
-      v-if="cfg && (showClock || showDate || showFileName || showTakenAt || showFolderName || showLocation)"
-      class="scrim"
-      aria-hidden="true"
-    />
+    <!-- Verlauf für die Lesbarkeit der Einblendungen — folgt den belegten Rändern (E-90). -->
+    <div v-if="hasTopScrim" class="scrim scrim-top" aria-hidden="true" />
+    <div v-if="hasBottomScrim" class="scrim scrim-bottom" aria-hidden="true" />
 
     <template v-if="cfg && show.hasImages">
       <ClockOverlay
         :show-clock="showClock"
         :show-date="showDate"
         :clock-style="cfg.overlays.clockStyle"
+        :zone="clockZone"
+        :scale="cfg.overlays.clockScale ?? 'medium'"
         :pixel-shift="cfg.overlays.pixelShift"
         :language="cfg.language"
       />
@@ -420,6 +438,8 @@ onBeforeUnmount(() => {
         :show-taken-at="showTakenAt"
         :show-folder-name="showFolderName"
         :show-location="showLocation"
+        :zone="captionZone"
+        :scale="cfg.overlays.captionScale ?? 'medium'"
         :pixel-shift="cfg.overlays.pixelShift"
         :language="cfg.language"
         @open-map="openLocationMap"
@@ -567,10 +587,18 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
   height: 220px;
-  background: var(--ss-clock-scrim);
   pointer-events: none;
+}
+
+.scrim-bottom {
+  bottom: 0;
+  background: var(--ss-clock-scrim);
+}
+
+.scrim-top {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.48), transparent);
 }
 
 .empty {

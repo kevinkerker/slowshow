@@ -231,6 +231,43 @@ fn default_overlay_on() -> OverlayVisibility {
     OverlayVisibility::On
 }
 
+/// Einrastzone für Overlay-Gruppen auf der Diashow (E-90).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum OverlayZone {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    #[default]
+    BottomLeft,
+    BottomCenter,
+    BottomRight,
+}
+
+impl OverlayZone {
+    pub fn is_top(self) -> bool {
+        matches!(self, Self::TopLeft | Self::TopCenter | Self::TopRight)
+    }
+}
+
+/// Größenstufe für Overlay-Gruppen (E-90: 80 % / 100 % / 130 %).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum OverlayScale {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+fn default_clock_zone() -> OverlayZone {
+    OverlayZone::BottomLeft
+}
+
+fn default_caption_zone() -> OverlayZone {
+    OverlayZone::BottomRight
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OverlayConfig {
@@ -266,6 +303,18 @@ pub struct OverlayConfig {
     /// Ziffern oder Zeiger für die Uhr über dem Foto (E-20).
     #[serde(default)]
     pub clock_style: ClockStyle,
+    /// Position der Gruppe „Uhr & Datum“ (E-90).
+    #[serde(default = "default_clock_zone")]
+    pub clock_zone: OverlayZone,
+    /// Position der Gruppe „Bildinfos“ (E-90).
+    #[serde(default = "default_caption_zone")]
+    pub caption_zone: OverlayZone,
+    /// Größenstufe der Gruppe „Uhr & Datum“ (E-90).
+    #[serde(default)]
+    pub clock_scale: OverlayScale,
+    /// Größenstufe der Gruppe „Bildinfos“ (E-90).
+    #[serde(default)]
+    pub caption_scale: OverlayScale,
 }
 
 impl Default for OverlayConfig {
@@ -282,6 +331,10 @@ impl Default for OverlayConfig {
             show_exclude_button: OverlayVisibility::On,
             show_quarantine_hint: true,
             clock_style: ClockStyle::Digital,
+            clock_zone: OverlayZone::BottomLeft,
+            caption_zone: OverlayZone::BottomRight,
+            clock_scale: OverlayScale::Medium,
+            caption_scale: OverlayScale::Medium,
         }
     }
 }
@@ -682,6 +735,14 @@ impl AppConfig {
         }
         // FA-46: nur http(s), Rückkehrzeit in ihrer Spanne (E-76).
         self.smart_home.clamp();
+        // E-90: beide Overlay-Gruppen bleiben auf getrennten Zonen.
+        if self.overlays.clock_zone == self.overlays.caption_zone {
+            self.overlays.caption_zone = if self.overlays.clock_zone == OverlayZone::BottomRight {
+                OverlayZone::BottomLeft
+            } else {
+                OverlayZone::BottomRight
+            };
+        }
         for s in &mut self.sources {
             s.sync_interval_minutes = s.sync_interval_minutes.clamp(5, 10_080);
             // E-70: die abgeleiteten Werte festschreiben, damit die Datei ab
@@ -1359,5 +1420,23 @@ mod tests {
         s.include_videos = Some(false);
         assert!(!s.includes_videos(false));
         assert!(!s.includes_videos(true));
+    }
+
+    #[test]
+    fn overlay_layout_defaults_und_kollisionsschutz_e_90() {
+        let mut c = AppConfig::default();
+        assert_eq!(c.overlays.clock_zone, OverlayZone::BottomLeft);
+        assert_eq!(c.overlays.caption_zone, OverlayZone::BottomRight);
+        assert_eq!(c.overlays.clock_scale, OverlayScale::Medium);
+        assert_eq!(c.overlays.caption_scale, OverlayScale::Medium);
+
+        c.overlays.clock_zone = OverlayZone::TopRight;
+        c.overlays.caption_zone = OverlayZone::TopRight;
+        c.clamp();
+        assert_ne!(c.overlays.clock_zone, c.overlays.caption_zone);
+
+        let json = serde_json::to_string(&c.overlays).unwrap();
+        assert!(json.contains(r#""clockZone":"topRight""#), "{json}");
+        assert!(json.contains(r#""clockScale":"medium""#), "{json}");
     }
 }

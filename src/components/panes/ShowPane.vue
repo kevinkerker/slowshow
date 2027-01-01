@@ -6,6 +6,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SettingRow from '../SettingRow.vue'
+import OverlayLayoutEditor from '../OverlayLayoutEditor.vue'
 import SsButton from '../SsButton.vue'
 import SsFeedback from '../SsFeedback.vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
@@ -618,6 +619,28 @@ function orderLabel(order: PlayOrder): string {
           @update:model-value="(v) => store.patch((d) => (d.overlays.pixelShift = v))"
         />
       </SettingRow>
+
+      <div class="layout-block">
+        <div class="layout-head">
+          <div class="layout-title">{{ t('show.overlayLayout') }}</div>
+          <div class="layout-hint">{{ t('show.overlayLayoutHint') }}</div>
+        </div>
+        <OverlayLayoutEditor
+          :clock-zone="cfg.overlays.clockZone ?? 'bottomLeft'"
+          :caption-zone="cfg.overlays.captionZone ?? 'bottomRight'"
+          :clock-scale="cfg.overlays.clockScale ?? 'medium'"
+          :caption-scale="cfg.overlays.captionScale ?? 'medium'"
+          @update-zones="
+            (cz, capz) =>
+              store.patch((d) => {
+                d.overlays.clockZone = cz
+                d.overlays.captionZone = capz
+              })
+          "
+          @update:clock-scale="(s) => store.patch((d) => (d.overlays.clockScale = s))"
+          @update:caption-scale="(s) => store.patch((d) => (d.overlays.captionScale = s))"
+        />
+      </div>
     </section>
 
     <!-- Die Ausschlussliste (FA-30) sitzt seit E-25 im Bild-Browser: dort
@@ -776,6 +799,28 @@ section > .ss-label {
 
 .muted {
   padding: 10px 0;
+  font-size: var(--ss-fs-m);
+  color: var(--ss-text-dim);
+}
+
+.layout-block {
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--ss-border-soft);
+}
+
+.layout-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.layout-title {
+  font-size: var(--ss-fs-l);
+  color: var(--ss-text-strong);
+}
+
+.layout-hint {
   font-size: var(--ss-fs-m);
   color: var(--ss-text-dim);
 }
