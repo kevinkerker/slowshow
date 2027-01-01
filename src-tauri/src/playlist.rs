@@ -162,8 +162,11 @@ pub fn build_order_with_videos(
     let mut entries: Vec<&CacheEntry> = index
         .values()
         // Quarantaenefotos gehoeren noch nicht zum Bestand (F4, E-31): sie
-        // liegen im Cache, warten aber auf Freigabe.
-        .filter(|e| !e.excluded && !e.is_quarantined() && enabled_sources.contains(&e.source_id))
+        // liegen im Cache, warten aber auf Freigabe. Entfernte Dateien
+        // (cached == false, E-103) sind nur noch Metadaten.
+        .filter(|e| {
+            e.cached && !e.excluded && !e.is_quarantined() && enabled_sources.contains(&e.source_id)
+        })
         .filter(|e| !e.is_video() || video_sources.contains(&e.source_id))
         .filter(|e| matches_filter(e, filter, now))
         .collect();
@@ -395,6 +398,7 @@ mod tests {
             show_count: 0,
             mail: None,
             thumb_bytes: None,
+            cached: true,
         }
     }
 

@@ -191,7 +191,14 @@ async function onCacheSizeCommit(event: Event) {
   const gb = Number((event.target as HTMLInputElement).value)
   sliderGb.value = gb
   await store.patch((d) => (d.cache.maxBytes = sliderGbToBytes(gb)))
+  await store.refreshStats()
 }
+
+const cacheFull = computed(() => {
+  const s = store.stats
+  if (!s || s.maxBytes === 0) return false
+  return s.bytes >= s.maxBytes && (s.reclaimableBytes ?? 0) === 0
+})
 
 async function selectVolume(vol: StorageVolume) {
   if (!storageStatus.value || storageBusy.value || !vol.ready) return
@@ -465,6 +472,11 @@ async function importConfig() {
               })
             }}
           </span>
+          <div v-if="cacheFull" class="missing-sd-banner" role="alert">
+            <div class="missing-sd-text">
+              <p>{{ t('system.cacheFullWarning') }}</p>
+            </div>
+          </div>
         </div>
       </SettingRow>
 

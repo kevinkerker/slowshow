@@ -39,6 +39,28 @@ pub fn set_config(app: AppHandle, state: State<'_, AppState>, config: AppConfig)
         c.sources = sources;
     })?;
 
+    if updated.cache.max_bytes < before.cache.max_bytes {
+        let enabled_sources: HashSet<String> = updated
+            .sources
+            .iter()
+            .filter(|s| s.enabled)
+            .map(|s| s.id.clone())
+            .collect();
+        let protected = state.protected_ids();
+        let reclaimed = state
+            .cache
+            .lock()
+            .map(|mut c| {
+                let n = c.reclaim_for_limit(updated.cache.max_bytes, &enabled_sources, &protected);
+                let _ = c.flush();
+                n
+            })
+            .unwrap_or(0);
+        if reclaimed > 0 {
+            state.rebuild_playlist();
+        }
+    }
+
     if updated.order != before.order {
         state.rebuild_playlist();
     }
@@ -256,17 +278,26 @@ pub fn rotate_image(state: State<'_, AppState>, id: String) -> Res<CacheEntry> {
 
 #[tauri::command]
 pub fn cache_stats(state: State<'_, AppState>) -> CacheStats {
-    let max = state.config_snapshot().cache.max_bytes;
+    let config = state.config_snapshot();
+    let max = config.cache.max_bytes;
+    let enabled_sources: HashSet<String> = config
+        .sources
+        .iter()
+        .filter(|s| s.enabled)
+        .map(|s| s.id.clone())
+        .collect();
+    let protected = state.protected_ids();
     state
         .cache
         .lock()
-        .map(|c| c.stats(max))
+        .map(|c| c.stats_for_sources(max, &enabled_sources, &protected))
         .unwrap_or(CacheStats {
             images: 0,
             bytes: 0,
             max_bytes: max,
             excluded: 0,
             thumb_bytes: 0,
+            reclaimable_bytes: 0,
         })
 }
 
@@ -455,7 +486,7 @@ pub fn filter_facets(state: State<'_, AppState>) -> FilterFacets {
     let mut senders: HashMap<String, usize> = HashMap::new();
     let mut undated = 0;
 
-    for e in cache.index().values() {
+    for e in cache.index().values().filter(|e| e.cached) {
         if e.excluded || e.is_quarantined() {
             continue;
         }
@@ -734,11 +765,21 @@ pub async fn resync_mailbox(app: AppHandle, source_id: String) -> Res<usize> {
 
         let now = now_ts();
         let state = app.state::<AppState>();
+        let enabled_sources: HashSet<String> = state
+            .config_snapshot()
+            .sources
+            .iter()
+            .filter(|s| s.enabled)
+            .map(|s| s.id.clone())
+            .collect();
+        let protected = state.protected_ids();
         let report = crate::mail::sync::sync_mailbox_batch(
             &source,
             &mailbox,
             &state.cache,
             &cfg,
+            &enabled_sources,
+            &protected,
             now,
             crate::mail::sync::RESYNC_BATCH_SIZE,
             &crate::mail::sync::MailMemory {
@@ -1081,7 +1122,12 @@ pub fn quarantine_count(state: State<'_, AppState>) -> usize {
     state
         .cache
         .lock()
-        .map(|c| c.index().values().filter(|e| e.is_quarantined()).count())
+        .map(|c| {
+            c.index()
+                .values()
+                .filter(|e| e.cached && e.is_quarantined())
+                .count()
+        })
         .unwrap_or(0)
 }
 
@@ -1209,7 +1255,7 @@ pub fn image_page(
     let mut matching: Vec<&CacheEntry> = cache
         .index()
         .values()
-        .filter(|e| matches_image_filter(e, filter))
+        .filter(|e| e.cached && matches_image_filter(e, filter))
         .collect();
 
     // Zweiter Schlüssel ist die Id: bei gleichem Zeitstempel — etwa einer
@@ -1728,6 +1774,14 @@ async fn sync_one_source(
         // dann einzeln zu holen (E-30).
         if matches!(source.kind, SourceKind::Mail { .. }) {
             let state = app.state::<AppState>();
+            let enabled_sources: HashSet<String> = state
+                .config_snapshot()
+                .sources
+                .iter()
+                .filter(|s| s.enabled)
+                .map(|s| s.id.clone())
+                .collect();
+            let protected = state.protected_ids();
             // Das Gedaechtnis liegt im Zustand, `sync` soll davon nichts
             // wissen -- deshalb als Rueckrufe (E-36).
             let mail_report = crate::mail::sync::sync_mailbox(
@@ -1735,6 +1789,8 @@ async fn sync_one_source(
                 &password,
                 &state.cache,
                 cfg,
+                &enabled_sources,
+                &protected,
                 now,
                 &crate::mail::sync::MailMemory {
                     seen: &|h: &str| {
@@ -1776,6 +1832,7 @@ async fn sync_one_source(
             r.skipped = mail_report.skipped;
             r.failed = mail_report.failed;
             r.truncated = mail_report.rate_limited;
+            r.cache_full = mail_report.error.as_deref() == Some(sync::CACHE_FULL);
             r.error = mail_report.error;
 
             if mail_report.added > 0 {
@@ -1812,6 +1869,12 @@ async fn sync_one_source(
         let report = {
             let state = app.state::<AppState>();
             let full_cfg = state.config_snapshot();
+            let enabled_sources: HashSet<String> = full_cfg
+                .sources
+                .iter()
+                .filter(|s| s.enabled)
+                .map(|s| s.id.clone())
+                .collect();
             let progress_app = app.clone();
             sync::sync_source(
                 &source,
@@ -1820,6 +1883,7 @@ async fn sync_one_source(
                 cfg,
                 source.includes_videos(full_cfg.include_videos),
                 full_cfg.max_video_bytes,
+                &enabled_sources,
                 &protected,
                 now,
                 &move |p| {
@@ -1927,6 +1991,7 @@ mod tests {
                 None
             },
             thumb_bytes: None,
+            cached: true,
         }
     }
 

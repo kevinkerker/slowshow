@@ -33,6 +33,10 @@ pub struct MailMeta {
     pub quarantined: bool,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// Art eines Cache-Eintrags (E-88).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -121,6 +125,13 @@ pub struct CacheEntry {
     /// systematisch zu klein ist.
     #[serde(default)]
     pub thumb_bytes: Option<u64>,
+    /// Liegt die Mediendatei physisch im Cache (E-103)?
+    ///
+    /// Bei `false` wurden Bild- und Vorschaudatei aus Platzgründen entfernt
+    /// (deaktivierte Quelle oder ausgeschlossenes Bild), während Metadaten
+    /// wie Ausschluss, manuelle Drehung und Anzeige-Historie erhalten bleiben.
+    #[serde(default = "default_true")]
+    pub cached: bool,
 }
 
 impl CacheEntry {
@@ -290,24 +301,36 @@ impl CacheIndex {
         self.entries.values_mut()
     }
 
-    /// Summe aller Cache-Dateien in Bytes — Vergleichswert für FA-27.
+    /// Anzahl physisch gecachter Einträge (ohne Metadaten-only-Einträge, E-103).
+    pub fn cached_len(&self) -> usize {
+        self.entries.values().filter(|e| e.cached).count()
+    }
+
+    /// Summe aller Cache-Dateien in Bytes — Vergleichswert für FA-27 / E-103.
     pub fn total_bytes(&self) -> u64 {
-        self.entries.values().map(|e| e.bytes).sum()
+        self.entries
+            .values()
+            .filter(|e| e.cached)
+            .map(|e| e.bytes)
+            .sum()
     }
 
     /// Summe der bereits erzeugten Vorschaubilder (E-25).
     ///
-    /// Getrennt von [`Self::total_bytes`], weil der Ringpuffer (FA-27) über die
-    /// Bilddateien verdrängt: flösse die Vorschau in denselben Wert ein, würde
-    /// der Puffer früher verdrängen, als die Cachegröße es hergibt.
+    /// Getrennt von [`Self::total_bytes`], weil das Cache-Limit über die
+    /// Mediendateien gemessen wird.
     pub fn thumb_bytes(&self) -> u64 {
-        self.entries.values().filter_map(|e| e.thumb_bytes).sum()
+        self.entries
+            .values()
+            .filter(|e| e.cached)
+            .filter_map(|e| e.thumb_bytes)
+            .sum()
     }
 
     pub fn count_for_source(&self, source_id: &str) -> usize {
         self.entries
             .values()
-            .filter(|e| e.source_id == source_id)
+            .filter(|e| e.cached && e.source_id == source_id)
             .count()
     }
 
@@ -315,7 +338,7 @@ impl CacheIndex {
     pub fn video_count_for_source(&self, source_id: &str) -> usize {
         self.entries
             .values()
-            .filter(|e| e.source_id == source_id && e.is_video())
+            .filter(|e| e.cached && e.source_id == source_id && e.is_video())
             .count()
     }
 
@@ -354,7 +377,8 @@ impl CacheIndex {
             .entries
             .values()
             .filter(|e| {
-                !e.excluded
+                e.cached
+                    && !e.excluded
                     && !e.is_quarantined()
                     && !e.is_video()
                     && enabled_sources.contains(&e.source_id)
@@ -428,6 +452,16 @@ impl CacheIndex {
         let Some(existing) = self.by_source_path(source_id, rel_path) else {
             return DeltaState::New;
         };
+        // E-103: Wurde die Datei aus Platzgründen entfernt (Metadaten erhalten),
+        // wird sie beim erneuten Aktivieren der Quelle wieder geladen — außer
+        // das Bild wurde explizit ausgeschlossen.
+        if !existing.cached {
+            return if existing.excluded {
+                DeltaState::Unchanged
+            } else {
+                DeltaState::New
+            };
+        }
         if let (Some(new_tag), Some(old_tag)) = (etag, existing.etag.as_deref()) {
             return if new_tag == old_tag {
                 DeltaState::Unchanged
@@ -534,7 +568,7 @@ impl CacheIndex {
         let mut candidates: Vec<&CacheEntry> = self
             .entries
             .values()
-            .filter(|e| !protected.contains(&e.id))
+            .filter(|e| e.cached && !protected.contains(&e.id))
             .collect();
 
         candidates.sort_by(|a, b| {
@@ -553,6 +587,70 @@ impl CacheIndex {
             victims.push(e.id.clone());
         }
         victims
+    }
+
+    /// Wählt freigebbare Einträge aus, um unter `target_bytes` zu kommen (E-103).
+    ///
+    /// Es werden **ausschließlich** ausgeschlossene Bilder (`excluded`) und
+    /// Dateien deaktivierter Quellen (`!enabled_sources.contains(&source_id)`)
+    /// gewählt — niemals aktive, nicht-ausgeschlossene Bilder. Ausgeschlossene
+    /// Bilder fliegen zuerst raus, danach deaktivierte Quellen nach
+    /// [`CacheEntry::eviction_key`].
+    pub fn select_reclaimable(
+        &self,
+        target_bytes: u64,
+        enabled_sources: &HashSet<String>,
+        protected: &HashSet<String>,
+    ) -> Vec<String> {
+        let mut total = self.total_bytes();
+        if total <= target_bytes {
+            return Vec::new();
+        }
+
+        let mut candidates: Vec<&CacheEntry> = self
+            .entries
+            .values()
+            .filter(|e| {
+                e.cached
+                    && !protected.contains(&e.id)
+                    && (e.excluded || !enabled_sources.contains(&e.source_id))
+            })
+            .collect();
+
+        candidates.sort_by(|a, b| {
+            b.excluded
+                .cmp(&a.excluded)
+                .then(a.eviction_key().cmp(&b.eviction_key()))
+                .then(a.id.cmp(&b.id))
+        });
+
+        let mut victims = Vec::new();
+        for e in candidates {
+            if total <= target_bytes {
+                break;
+            }
+            total = total.saturating_sub(e.bytes);
+            victims.push(e.id.clone());
+        }
+        victims
+    }
+
+    /// Wie viele Bytes im Cache durch ausgeschlossene Bilder oder deaktivierte
+    /// Quellen bei Bedarf freigebbar sind (E-103).
+    pub fn reclaimable_bytes(
+        &self,
+        enabled_sources: &HashSet<String>,
+        protected: &HashSet<String>,
+    ) -> u64 {
+        self.entries
+            .values()
+            .filter(|e| {
+                e.cached
+                    && !protected.contains(&e.id)
+                    && (e.excluded || !enabled_sources.contains(&e.source_id))
+            })
+            .map(|e| e.bytes)
+            .sum()
     }
 }
 
@@ -588,6 +686,7 @@ mod tests {
             show_count: 0,
             mail: None,
             thumb_bytes: None,
+            cached: true,
         }
     }
 

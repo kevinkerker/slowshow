@@ -470,6 +470,8 @@ export interface CacheStats {
   excluded: number
   /** Belegung durch Vorschaubilder (E-25), getrennt ausgewiesen. */
   thumbBytes: number
+  /** Bytes, die aus deaktivierten Quellen / ausgeschlossenen Bildern freigebbar sind (E-103). */
+  reclaimableBytes?: number
 }
 
 /** Ein verfügbarer Datenträger für den Bild-Cache (E-99). */
@@ -532,6 +534,8 @@ export interface SyncReport {
   firstFailure: string | null
   /** Angeschaltete Unterordner, die es an der Quelle nicht gibt (E-70). */
   missingSubfolders: string[]
+  /** Sync wurde wegen erreichtem Cache-Limit angehalten (E-103). */
+  cacheFull?: boolean
 }
 
 /** Ein Unterordner für die Auswahl im Quellendialog (E-70). */

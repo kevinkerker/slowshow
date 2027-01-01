@@ -124,11 +124,14 @@ pub fn mailbox_config(source: &Source, password: &str) -> Option<MailboxConfig> 
 ///
 /// Der Normalweg: Zugangsdaten und Vorgaben kommen aus der Quelle, die Menge
 /// begrenzt das Stundenkontingent (F4).
+#[allow(clippy::too_many_arguments)]
 pub async fn sync_mailbox(
     source: &Source,
     password: &str,
     cache: &Mutex<Cache>,
     cfg: &CacheConfig,
+    enabled_sources: &HashSet<String>,
+    protected: &HashSet<String>,
     now: i64,
     memory: &MailMemory<'_>,
 ) -> MailSyncReport {
@@ -157,7 +160,18 @@ pub async fn sync_mailbox(
         return report;
     }
 
-    let mut r = sync_mailbox_batch(source, &mailbox, cache, cfg, now, quota as usize, memory).await;
+    let mut r = sync_mailbox_batch(
+        source,
+        &mailbox,
+        cache,
+        cfg,
+        enabled_sources,
+        protected,
+        now,
+        quota as usize,
+        memory,
+    )
+    .await;
     r.rate_limited = r.checked >= quota as usize;
     r
 }
@@ -167,11 +181,14 @@ pub async fn sync_mailbox(
 /// Gemeinsamer Kern von Normalabruf und Neuabgleich (F8). Der Neuabgleich
 /// setzt `include_seen` und eine eigene Stapelgroesse, macht sonst aber
 /// dasselbe — ein zweiter Abrufweg koennte getrennt falsch werden.
+#[allow(clippy::too_many_arguments)]
 pub async fn sync_mailbox_batch(
     source: &Source,
     mailbox: &MailboxConfig,
     cache: &Mutex<Cache>,
     cfg: &CacheConfig,
+    enabled_sources: &HashSet<String>,
+    protected: &HashSet<String>,
     now: i64,
     limit: usize,
     // Gedaechtnis fuer Nachrichten ohne Foto (E-36).
@@ -196,6 +213,7 @@ pub async fn sync_mailbox_batch(
         Ok(c) => c
             .index()
             .values()
+            .filter(|e| e.cached || e.excluded)
             .filter_map(|e| e.mail.as_ref().map(|m| m.message_id.clone()))
             .collect(),
         Err(_) => HashSet::new(),
@@ -212,9 +230,22 @@ pub async fn sync_mailbox_batch(
         },
         limit,
         |mail: ParsedMail| {
+            if report.error.is_some() {
+                return false;
+            }
             let quarantine = *quarantine_all || !is_allowed(&mail.sender, allowed_senders);
             let hash = message_id_hash(&mail.message_id);
-            match store_mail(cache, source, cfg, *quality, &mail, quarantine, now) {
+            match store_mail(
+                cache,
+                source,
+                cfg,
+                enabled_sources,
+                protected,
+                *quality,
+                &mail,
+                quarantine,
+                now,
+            ) {
                 Ok(stats) => {
                     report.added += stats.0;
                     report.quarantined += stats.1;
@@ -229,7 +260,11 @@ pub async fn sync_mailbox_batch(
                 }
                 Err(e) => {
                     log::warn!("Mail von {} nicht ablegbar: {e}", mail.sender);
-                    report.failed += 1;
+                    if e == crate::sync::CACHE_FULL {
+                        report.error = Some(e);
+                    } else {
+                        report.failed += 1;
+                    }
                     // Nicht als gelesen markieren: beim naechsten Lauf noch
                     // einmal versuchen.
                     false
@@ -277,10 +312,13 @@ pub async fn sync_mailbox_batch(
 }
 
 /// Legt die Bilder einer Mail ab. Liefert (abgelegt, davon Quarantäne, übersprungen).
+#[allow(clippy::too_many_arguments)]
 fn store_mail(
     cache: &Mutex<Cache>,
     source: &Source,
     cfg: &CacheConfig,
+    enabled_sources: &HashSet<String>,
+    protected: &HashSet<String>,
     quality: MailQuality,
     mail: &ParsedMail,
     quarantine: bool,
@@ -330,6 +368,25 @@ fn store_mail(
         let mut guard = cache
             .lock()
             .map_err(|_| "Cache-Mutex vergiftet".to_string())?;
+        let replacing_id = guard
+            .index()
+            .by_source_path(&source.id, &rel_path)
+            .map(|e| e.id.clone());
+        guard
+            .ensure_space_for(
+                prepared.bytes.len() as u64,
+                replacing_id.as_deref(),
+                cfg.max_bytes,
+                enabled_sources,
+                protected,
+            )
+            .map_err(|e| {
+                if e.is_cache_full() {
+                    crate::sync::CACHE_FULL.to_string()
+                } else {
+                    e.to_string()
+                }
+            })?;
         let entry = guard
             .store(
                 &source.id,
@@ -419,6 +476,7 @@ mod tests {
             }),
             excluded: false,
             thumb_bytes: None,
+            cached: true,
         }
     }
 

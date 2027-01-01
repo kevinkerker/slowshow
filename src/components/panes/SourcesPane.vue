@@ -78,6 +78,11 @@ const cacheFill = computed(() => {
   return Math.min(100, (stats.value.bytes / stats.value.maxBytes) * 100)
 })
 
+const cacheFull = computed(() => {
+  if (!stats.value || stats.value.maxBytes === 0) return false
+  return stats.value.bytes >= stats.value.maxBytes && (stats.value.reclaimableBytes ?? 0) === 0
+})
+
 // `immediate`, weil der Bereich erst beim Wechsel eingehaengt wird: ein
 // Wechsel *auf* diesen Bereich mit gesetzter Id feuert sonst nie.
 watch(
@@ -254,6 +259,9 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
     </div>
 
     <!-- Fußzeile mit Cache-Auslastung, wie im Entwurf. -->
+    <div v-if="cacheFull" class="cache-full-banner" role="alert">
+      {{ t('system.cacheFullWarning') }}
+    </div>
     <footer v-if="stats" class="cache">
       <span class="cache-text">
         {{ t('system.cacheUsage', {
@@ -262,7 +270,7 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
         }) }}
       </span>
       <span class="bar">
-        <span class="fill" :style="{ width: `${cacheFill}%` }" />
+        <span class="fill" :class="{ full: cacheFull }" :style="{ width: `${cacheFill}%` }" />
       </span>
       <span class="cache-text">
         {{ t('system.prefetch') }}: {{ store.config?.cache.prefetchCount ?? 0 }}
@@ -353,6 +361,17 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
   color: var(--ss-text-dim);
 }
 
+.cache-full-banner {
+  margin-top: var(--ss-space-2);
+  padding: 10px 14px;
+  border-radius: var(--ss-radius-sm);
+  border: 1px solid var(--ss-danger, #c44);
+  background: color-mix(in srgb, var(--ss-danger, #c44) 10%, transparent);
+  color: var(--ss-text);
+  font-size: var(--ss-fs-m);
+  line-height: 1.4;
+}
+
 .cache {
   display: flex;
   align-items: center;
@@ -382,5 +401,9 @@ function describe(report: SyncReport | null): { text: string; failed: boolean } 
   height: 100%;
   background: var(--ss-accent);
   transition: width var(--ss-transition);
+}
+
+.fill.full {
+  background: var(--ss-danger, #c44);
 }
 </style>

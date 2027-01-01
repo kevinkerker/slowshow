@@ -64,6 +64,9 @@ pub struct SyncReport {
     ///
     /// Vorher ergab ein vertippter oder umbenannter Ordner still 0 Fotos.
     pub missing_subfolders: Vec<String>,
+    /// Sync wurde wegen erreichtem Cache-Limit angehalten (E-103).
+    #[serde(default)]
+    pub cache_full: bool,
 }
 
 impl SyncReport {
@@ -94,6 +97,11 @@ impl SyncReport {
     /// Emulator, 12 von 12. Weiterzulaufen dekodierte jedes Bild umsonst, und
     /// ohne `error` meldete die Oberflaeche den Totalausfall als Erfolg (E-69).
     pub fn fail_store(&mut self, e: &crate::cache::CacheError) -> bool {
+        if e.is_cache_full() {
+            self.cache_full = true;
+            self.error = Some(CACHE_FULL.into());
+            return true;
+        }
         self.fail("Ablegen", e);
         if e.is_storage_full() {
             self.error = Some(STORAGE_FULL.into());
@@ -165,6 +173,10 @@ impl ReadStreak {
 pub const STORAGE_FULL: &str =
     "Speicher des Tablets voll — Platz schaffen oder die Cache-Groesse verringern, dann erneut abgleichen";
 
+/// Meldung, wenn das konfigurierte Cache-Limit erreicht ist (E-103).
+pub const CACHE_FULL: &str =
+    "Cache-Limit erreicht — deaktiviere eine Quelle oder erhöhe die Cache-Größe in den Einstellungen";
+
 /// Was ein Sync-Lauf tun muss.
 #[derive(Debug, Default)]
 pub struct SyncPlan {
@@ -218,6 +230,7 @@ pub async fn sync_source(
     cfg: &CacheConfig,
     include_videos: bool,
     max_video_bytes: u64,
+    enabled_sources: &HashSet<String>,
     protected: &HashSet<String>,
     now: i64,
     on_progress: &(dyn Fn(SyncProgress) + Send + Sync),
@@ -293,6 +306,33 @@ pub async fn sync_source(
     let mut read_streak = ReadStreak::default();
 
     for (index, file) in plan.to_fetch.iter().enumerate() {
+        // E-103: Ist der Cache bereits voll und nichts mehr aus deaktivierten
+        // Quellen / ausgeschlossenen Bildern freigebbar, sofort vor dem
+        // Download abbrechen statt Netzwerk und CPU zu verschwenden.
+        {
+            let mut guard = cache.lock().expect("Cache-Mutex vergiftet");
+            let existing = guard.index().by_source_path(&source.id, &file.rel_path);
+            let is_new_file = existing.is_none() || existing.is_some_and(|e| !e.cached);
+            if is_new_file && guard.index().total_bytes() >= cfg.max_bytes {
+                let reclaimed = guard.reclaim_for_limit(
+                    cfg.max_bytes.saturating_sub(1),
+                    enabled_sources,
+                    protected,
+                );
+                report.evicted += reclaimed;
+                if guard.index().total_bytes() >= cfg.max_bytes {
+                    report.cache_full = true;
+                    report.error = Some(CACHE_FULL.into());
+                    log::info!(
+                        "'{}': Cache-Limit ({} Bytes) erreicht — Sync angehalten",
+                        source.name,
+                        cfg.max_bytes
+                    );
+                    break;
+                }
+            }
+        }
+
         // Zu Beginn der Runde melden, nicht am Ende: die Schleife verlässt
         // jeden Fehlerfall per `continue`. Am Ende gemeldet bliebe die Anzeige
         // bei einem Ordner voller HEIC-Dateien scheinbar stehen, obwohl
@@ -355,13 +395,15 @@ pub async fn sync_source(
         }
 
         let is_video = decode::classify(&file.file_name) == decode::FileClass::Video;
-        let was_new = {
+        let existing_id = {
             let guard = cache.lock().expect("Cache-Mutex vergiftet");
             guard
                 .index()
                 .by_source_path(&source.id, &file.rel_path)
-                .is_none()
+                .map(|e| (e.id.clone(), e.cached))
         };
+        let was_new = existing_id.as_ref().map(|(_, c)| !*c).unwrap_or(true);
+        let replacing_id = existing_id.as_ref().map(|(id, _)| id.as_str());
 
         let stored = if is_video {
             if bytes.len() as u64 > max_video_bytes {
@@ -377,17 +419,29 @@ pub async fn sync_source(
             }
             let mime = decode::video_mime_type(&file.file_name).unwrap_or("video/mp4");
             let mut guard = cache.lock().expect("Cache-Mutex vergiftet");
-            guard.store_video(
-                &source.id,
-                &file.rel_path,
-                &file.file_name,
-                &bytes,
-                mime,
-                file.etag.clone(),
-                file.size,
-                file.mtime,
-                now,
-            )
+            match guard.ensure_space_for(
+                bytes.len() as u64,
+                replacing_id,
+                cfg.max_bytes,
+                enabled_sources,
+                protected,
+            ) {
+                Ok(n) => {
+                    report.evicted += n;
+                    guard.store_video(
+                        &source.id,
+                        &file.rel_path,
+                        &file.file_name,
+                        &bytes,
+                        mime,
+                        file.etag.clone(),
+                        file.size,
+                        file.mtime,
+                        now,
+                    )
+                }
+                Err(e) => Err(e),
+            }
         } else {
             // NF-13: Dekodierung und Skalierung im Rust-Prozess, nicht in der WebView.
             // Auf einem Arbeitsthread, damit die Rechenarbeit nicht den Async-Lauf
@@ -429,16 +483,28 @@ pub async fn sync_source(
             };
 
             let mut guard = cache.lock().expect("Cache-Mutex vergiftet");
-            guard.store(
-                &source.id,
-                &file.rel_path,
-                &file.file_name,
-                prepared,
-                file.etag.clone(),
-                file.size,
-                file.mtime,
-                now,
-            )
+            match guard.ensure_space_for(
+                prepared.bytes.len() as u64,
+                replacing_id,
+                cfg.max_bytes,
+                enabled_sources,
+                protected,
+            ) {
+                Ok(n) => {
+                    report.evicted += n;
+                    guard.store(
+                        &source.id,
+                        &file.rel_path,
+                        &file.file_name,
+                        prepared,
+                        file.etag.clone(),
+                        file.size,
+                        file.mtime,
+                        now,
+                    )
+                }
+                Err(e) => Err(e),
+            }
         };
 
         match stored {
@@ -477,13 +543,13 @@ pub async fn sync_source(
     }
     debug_assert!(fetched_new <= plan.new_count);
 
-    // Aufräumen und Ringpuffer — nur wenn die Liste vollständig war, sonst
-    // würden abgeschnittene Ergebnisse fälschlich als „gelöscht" gelten.
+    // Aufräumen und Warm-Cache-Limit — nur wenn die Liste vollständig war,
+    // sonst würden abgeschnittene Ergebnisse fälschlich als „gelöscht" gelten.
     let mut guard = cache.lock().expect("Cache-Mutex vergiftet");
     if !listing.truncated {
         report.removed = guard.remove_missing(&source.id, &plan.seen);
     }
-    report.evicted = guard.enforce_limit(cfg.max_bytes, protected);
+    report.evicted += guard.reclaim_for_limit(cfg.max_bytes, enabled_sources, protected);
     if let Err(e) = guard.flush() {
         log::error!("Cache-Index konnte nicht geschrieben werden: {e}");
     }
@@ -900,6 +966,15 @@ mod tests {
             0,
         );
         assert!(r.is_err());
+    }
+
+    #[test]
+    fn fail_store_setzt_cache_full_und_bricht_lauf_ab_e_103() {
+        let mut r = SyncReport::for_source("s1");
+        assert!(r.fail_store(&crate::cache::CacheError::CacheFull));
+        assert!(r.cache_full);
+        assert_eq!(r.error.as_deref(), Some(CACHE_FULL));
+        assert_eq!(r.failed, 0);
     }
 
     // ── Hilfen ──────────────────────────────────────────────────────────────

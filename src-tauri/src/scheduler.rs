@@ -463,6 +463,7 @@ mod tests {
             mail: None,
             excluded: false,
             thumb_bytes: None,
+            cached: true,
         }
     }
 

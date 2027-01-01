@@ -78,7 +78,7 @@ pub fn playback_stats(
     bag_remaining: usize,
     cycles: u64,
 ) -> PlaybackStats {
-    let alle: Vec<&CacheEntry> = index.values().collect();
+    let alle: Vec<&CacheEntry> = index.values().filter(|e| e.cached).collect();
     let bestand: Vec<&CacheEntry> = alle.iter().copied().filter(|e| eligible(e)).collect();
 
     let mut meist: Vec<&CacheEntry> = bestand
@@ -159,7 +159,7 @@ pub fn storage_breakdown(index: &CacheIndex, year_of: &dyn Fn(i64) -> i32) -> St
     let mut jahre: HashMap<String, (usize, u64)> = HashMap::new();
     let mut absender: HashMap<String, (usize, u64)> = HashMap::new();
 
-    for e in index.values() {
+    for e in index.values().filter(|e| e.cached) {
         // Vorschaubilder zählen mit: sie liegen auf demselben Gerät, und wer
         // wissen will, wo der Platz bleibt, will sie nicht suchen müssen.
         let bytes = e.bytes + e.thumb_bytes.unwrap_or(0);
@@ -257,11 +257,15 @@ pub fn check_database(
     use std::collections::HashSet;
 
     let vorhandene: HashSet<&str> = image_ids_on_disk.iter().map(|s| s.as_str()).collect();
-    let bekannte: HashSet<String> = index.values().map(|e| e.id.clone()).collect();
+    let bekannte: HashSet<String> = index
+        .values()
+        .filter(|e| e.cached)
+        .map(|e| e.id.clone())
+        .collect();
 
     let mut missing_files: Vec<String> = index
         .values()
-        .filter(|e| !vorhandene.contains(e.id.as_str()))
+        .filter(|e| e.cached && !vorhandene.contains(e.id.as_str()))
         .map(|e| e.id.clone())
         .collect();
 
@@ -709,6 +713,7 @@ mod tests {
             excluded: false,
             mail: None,
             thumb_bytes: None,
+            cached: true,
         }
     }
 

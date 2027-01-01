@@ -67,6 +67,8 @@ pub enum CacheError {
     Io(#[from] std::io::Error),
     #[error("Cache-Index ist beschädigt: {0}")]
     Corrupt(#[from] serde_json::Error),
+    #[error("Cache-Limit erreicht")]
+    CacheFull,
     #[error("{0}")]
     Invalid(String),
 }
@@ -78,6 +80,11 @@ impl CacheError {
     /// statt jedes Bild erst zu dekodieren und dann nicht ablegen zu koennen.
     pub fn is_storage_full(&self) -> bool {
         matches!(self, Self::Io(e) if e.kind() == std::io::ErrorKind::StorageFull)
+    }
+
+    /// Ist das konfigurierte Cache-Limit erreicht (E-103)?
+    pub fn is_cache_full(&self) -> bool {
+        matches!(self, Self::CacheFull)
     }
 }
 
@@ -96,6 +103,9 @@ pub struct CacheStats {
     /// klein: bei 5 000 Bildern kommen gut 100 MB Vorschau dazu, die auf dem
     /// Gerät liegen, aber in `bytes` nicht auftauchen.
     pub thumb_bytes: u64,
+    /// Bytes, die durch deaktivierte Quellen oder ausgeschlossene Bilder bei
+    /// Bedarf freigegeben werden können (E-103).
+    pub reclaimable_bytes: u64,
 }
 
 pub struct Cache {
@@ -175,7 +185,7 @@ impl Cache {
         let missing: Vec<String> = self
             .index
             .values()
-            .filter(|e| !self.media_path(&e.id, e.media_kind).exists())
+            .filter(|e| e.cached && !self.media_path(&e.id, e.media_kind).exists())
             .map(|e| e.id.clone())
             .collect();
         if missing.is_empty() {
@@ -365,7 +375,7 @@ impl Cache {
     /// kaputten Bildes.
     pub fn read_or_make_thumb(&mut self, id: &str) -> Option<Vec<u8>> {
         let entry = self.index.get(id)?;
-        if entry.is_video() {
+        if !entry.cached || entry.is_video() {
             return None;
         }
 
@@ -410,6 +420,9 @@ impl Cache {
         use std::io::{Read, Seek, SeekFrom};
 
         let entry = self.index.get(id)?;
+        if !entry.cached {
+            return None;
+        }
         let path = self.media_path(id, entry.media_kind);
         let content_type = match entry.media_kind {
             MediaKind::Image => "image/jpeg".to_string(),
@@ -455,7 +468,10 @@ impl Cache {
     /// Die Id wird gegen den Index geprüft — damit kann eine manipulierte URL
     /// keine beliebige Datei vom Gerät ausliefern.
     pub fn read_image(&self, id: &str) -> Option<Vec<u8>> {
-        self.index.get(id)?;
+        let entry = self.index.get(id)?;
+        if !entry.cached {
+            return None;
+        }
         std::fs::read(self.image_path(id)).ok()
     }
 
@@ -466,7 +482,7 @@ impl Cache {
     /// liefern `None`.
     pub fn ensure_focal(&mut self, id: &str) -> Option<(f32, f32)> {
         let entry = self.index.get(id)?;
-        if entry.is_video() {
+        if !entry.cached || entry.is_video() {
             return None;
         }
         if let (Some(x), Some(y)) = (entry.focal_x, entry.focal_y) {
@@ -539,6 +555,7 @@ impl Cache {
             excluded,
             mail,
             thumb_bytes: None,
+            cached: true,
         };
         self.index.insert(entry.clone());
         self.dirty = true;
@@ -608,6 +625,7 @@ impl Cache {
             mail,
             // Das alte Vorschaubild passt nicht mehr zum neuen Inhalt.
             thumb_bytes: None,
+            cached: true,
         };
         self.index.insert(entry.clone());
         self.dirty = true;
@@ -708,6 +726,84 @@ impl Cache {
         n
     }
 
+    /// Löscht nur die Bild-/Video- und Vorschaudatei, behält aber alle
+    /// Metadaten im Index (`cached = false`, `bytes = 0`, E-103).
+    pub fn evict_media(&mut self, id: &str) -> u64 {
+        let Some(entry) = self.index.get_mut(id) else {
+            return 0;
+        };
+        if !entry.cached {
+            return 0;
+        }
+        let kind = entry.media_kind;
+        let freed = entry.bytes;
+        entry.cached = false;
+        entry.bytes = 0;
+        entry.thumb_bytes = None;
+        let _ = std::fs::remove_file(self.media_path(id, kind));
+        let _ = std::fs::remove_file(self.thumb_path(id));
+        self.dirty = true;
+        freed
+    }
+
+    /// Räumt freigebbare Dateien (ausgeschlossene Bilder und deaktivierte
+    /// Quellen) ab, bis `target_bytes` eingehalten ist (E-103).
+    ///
+    /// Metadaten bleiben im Index erhalten (`cached = false`). Aktive,
+    /// nicht-ausgeschlossene Bilder werden niemals angetastet.
+    pub fn reclaim_for_limit(
+        &mut self,
+        target_bytes: u64,
+        enabled_sources: &HashSet<String>,
+        protected: &HashSet<String>,
+    ) -> usize {
+        let victims = self
+            .index
+            .select_reclaimable(target_bytes, enabled_sources, protected);
+        let n = victims.len();
+        for id in victims {
+            self.evict_media(&id);
+        }
+        if n > 0 {
+            log::info!(
+                "Warm-Cache: {n} Dateien deaktivierter/ausgeschlossener Einträge freigegeben"
+            );
+        }
+        n
+    }
+
+    /// Stellt sicher, dass für `incoming_bytes` (abzüglich einer ggf. ersetzten
+    /// Datei) Platz innerhalb von `max_bytes` vorhanden ist (E-103).
+    ///
+    /// Gibt bei Bedarf zuerst ausgeschlossene Bilder und Dateien deaktivierter
+    /// Quellen frei. Reicht das nicht, liefert die Methode [`CacheError::CacheFull`],
+    /// ohne aktive Bilder zu verdrängen.
+    pub fn ensure_space_for(
+        &mut self,
+        incoming_bytes: u64,
+        replacing_id: Option<&str>,
+        max_bytes: u64,
+        enabled_sources: &HashSet<String>,
+        protected: &HashSet<String>,
+    ) -> Result<usize, CacheError> {
+        let existing_bytes = replacing_id
+            .and_then(|id| self.index.get(id))
+            .filter(|e| e.cached)
+            .map(|e| e.bytes)
+            .unwrap_or(0);
+        let needed = incoming_bytes.saturating_sub(existing_bytes);
+        if self.index.total_bytes().saturating_add(needed) <= max_bytes {
+            return Ok(0);
+        }
+        let target = max_bytes.saturating_sub(needed);
+        let reclaimed = self.reclaim_for_limit(target, enabled_sources, protected);
+        if self.index.total_bytes().saturating_add(needed) <= max_bytes {
+            Ok(reclaimed)
+        } else {
+            Err(CacheError::CacheFull)
+        }
+    }
+
     /// Setzt den Ringpuffer durch (FA-27). Gibt die Zahl verdrängter Bilder zurück.
     pub fn enforce_limit(&mut self, max_bytes: u64, protected: &HashSet<String>) -> usize {
         let victims = self.index.select_for_eviction(max_bytes, protected);
@@ -738,11 +834,36 @@ impl Cache {
 
     pub fn stats(&self, max_bytes: u64) -> CacheStats {
         CacheStats {
-            images: self.index.len(),
+            images: self.index.cached_len(),
             bytes: self.index.total_bytes(),
             max_bytes,
-            excluded: self.index.values().filter(|e| e.excluded).count(),
+            excluded: self
+                .index
+                .values()
+                .filter(|e| e.cached && e.excluded)
+                .count(),
             thumb_bytes: self.index.thumb_bytes(),
+            reclaimable_bytes: 0,
+        }
+    }
+
+    pub fn stats_for_sources(
+        &self,
+        max_bytes: u64,
+        enabled_sources: &HashSet<String>,
+        protected: &HashSet<String>,
+    ) -> CacheStats {
+        CacheStats {
+            images: self.index.cached_len(),
+            bytes: self.index.total_bytes(),
+            max_bytes,
+            excluded: self
+                .index
+                .values()
+                .filter(|e| e.cached && e.excluded)
+                .count(),
+            thumb_bytes: self.index.thumb_bytes(),
+            reclaimable_bytes: self.index.reclaimable_bytes(enabled_sources, protected),
         }
     }
 
@@ -1526,6 +1647,86 @@ mod sender_tests {
 
         cache.remove(&entry.id);
         assert!(!cache.media_path(&entry.id, MediaKind::Video).exists());
+    }
+
+    #[test]
+    fn warm_cache_raeumt_nur_deaktivierte_und_ausgeschlossene_und_behaelt_metadaten_e_103() {
+        let dir = TempDir::new("warm-cache-e103");
+        let mut cache = Cache::open(&dir.0).unwrap();
+        let prep = |size: usize| Prepared {
+            bytes: vec![1u8; size],
+            width: 1920,
+            height: 1080,
+            taken_at: None,
+            latitude: None,
+            longitude: None,
+            focal_x: None,
+            focal_y: None,
+        };
+
+        let active = cache
+            .store("s_on", "a.jpg", "a.jpg", prep(100), None, None, None, 10)
+            .unwrap();
+        let disabled = cache
+            .store("s_off", "b.jpg", "b.jpg", prep(100), None, None, None, 20)
+            .unwrap();
+        let excl = cache
+            .store("s_on", "c.jpg", "c.jpg", prep(100), None, None, None, 30)
+            .unwrap();
+        cache.mark_shown(&disabled.id, 999);
+        cache.set_excluded(&excl.id, true);
+
+        let enabled: HashSet<String> = ["s_on".to_string()].into_iter().collect();
+        let protected = HashSet::new();
+
+        // Limit 200: 300 -> muss 100 freigeben; ausgeschlossenes Bild fliegt zuerst.
+        let freed = cache.reclaim_for_limit(200, &enabled, &protected);
+        assert_eq!(freed, 1);
+        assert!(!cache.index().get(&excl.id).unwrap().cached);
+        assert!(cache.index().get(&excl.id).unwrap().excluded);
+        assert!(!cache.image_path(&excl.id).exists());
+        assert_eq!(
+            cache.index().delta_state("s_on", "c.jpg", None, None, None),
+            DeltaState::Unchanged,
+            "geraeumtes ausgeschlossenes Bild darf nicht erneut geladen werden"
+        );
+
+        // Jetzt 100 Bytes neues Bild bei Limit 200: deaktivierte Quelle muss weichen.
+        let reclaimed = cache
+            .ensure_space_for(100, None, 200, &enabled, &protected)
+            .unwrap();
+        assert_eq!(reclaimed, 1);
+        let d_meta = cache.index().get(&disabled.id).unwrap();
+        assert!(!d_meta.cached);
+        assert_eq!(d_meta.bytes, 0);
+        assert_eq!(d_meta.last_shown, Some(999));
+        assert_eq!(d_meta.show_count, 1);
+        assert!(!cache.image_path(&disabled.id).exists());
+        assert_eq!(
+            cache
+                .index()
+                .delta_state("s_off", "b.jpg", None, None, None),
+            DeltaState::New,
+            "wiederaktivierte Quelle muss fehlende Datei nachladen"
+        );
+
+        // Neustart: Metadaten-only-Eintraege duerfen von drop_entries_without_file
+        // nicht geloescht werden.
+        cache.flush().unwrap();
+        let mut reopened = Cache::open(&dir.0).unwrap();
+        assert!(reopened.index().get(&disabled.id).is_some());
+        assert!(!reopened.index().get(&disabled.id).unwrap().cached);
+        assert_eq!(reopened.index().cached_len(), 1);
+        assert!(reopened.read_image(&disabled.id).is_none());
+        assert!(reopened.read_image(&active.id).is_some());
+
+        // Limit 150, nur noch 1 aktives Bild (100 Bytes) da -> +100 Bytes scheitert
+        // mit CacheFull, ohne das aktive Bild zu loeschen.
+        let err = reopened
+            .ensure_space_for(100, None, 150, &enabled, &protected)
+            .unwrap_err();
+        assert!(err.is_cache_full());
+        assert!(reopened.index().get(&active.id).unwrap().cached);
     }
 }
 
