@@ -284,7 +284,9 @@ impl Cache {
             if entry.source_id != source_id {
                 continue;
             }
-            let Some(m) = entry.mail.as_mut() else { continue };
+            let Some(m) = entry.mail.as_mut() else {
+                continue;
+            };
             if m.quarantined || m.sender.trim().to_lowercase() != wanted {
                 continue;
             }
@@ -823,7 +825,16 @@ mod tests {
         let dir = TempDir::new("thumb-lazy");
         let mut cache = Cache::open(dir.path()).unwrap();
         let entry = cache
-            .store("s1", "a.jpg", "a.jpg", real_prepared(800, 600), None, None, None, 100)
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(800, 600),
+                None,
+                None,
+                None,
+                100,
+            )
             .unwrap();
 
         // Beim Ablegen entsteht bewusst noch keines: ein Nachziehlauf ueber
@@ -846,7 +857,16 @@ mod tests {
         let dir = TempDir::new("thumb-cached");
         let mut cache = Cache::open(dir.path()).unwrap();
         let entry = cache
-            .store("s1", "a.jpg", "a.jpg", real_prepared(800, 600), None, None, None, 100)
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(800, 600),
+                None,
+                None,
+                None,
+                100,
+            )
             .unwrap();
 
         let first = cache.read_or_make_thumb(&entry.id).unwrap();
@@ -905,13 +925,32 @@ mod tests {
         let r_once = cache.rotate_90(&entry.id).unwrap();
         assert_eq!(r_once.rotation_deg, 90);
         let updated = cache
-            .store("s1", "a.jpg", "a.jpg", real_prepared(800, 600), None, None, None, 200)
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(800, 600),
+                None,
+                None,
+                None,
+                200,
+            )
             .unwrap();
         assert_eq!(updated.rotation_deg, 90);
 
         // Videos lehnen rotate_90 ab.
         let vid = cache
-            .store_video("s1", "v.mp4", "v.mp4", b"fake", "video/mp4", None, None, None, 300)
+            .store_video(
+                "s1",
+                "v.mp4",
+                "v.mp4",
+                b"fake",
+                "video/mp4",
+                None,
+                None,
+                None,
+                300,
+            )
             .unwrap();
         assert!(cache.rotate_90(&vid.id).is_err());
     }
@@ -921,7 +960,16 @@ mod tests {
         let dir = TempDir::new("thumb-remove");
         let mut cache = Cache::open(dir.path()).unwrap();
         let entry = cache
-            .store("s1", "a.jpg", "a.jpg", real_prepared(400, 300), None, None, None, 100)
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(400, 300),
+                None,
+                None,
+                None,
+                100,
+            )
             .unwrap();
         cache.read_or_make_thumb(&entry.id).unwrap();
         let thumb = cache.thumb_path(&entry.id);
@@ -939,7 +987,16 @@ mod tests {
         let dir = TempDir::new("thumb-stats");
         let mut cache = Cache::open(dir.path()).unwrap();
         let entry = cache
-            .store("s1", "a.jpg", "a.jpg", real_prepared(800, 600), None, None, None, 100)
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(800, 600),
+                None,
+                None,
+                None,
+                100,
+            )
             .unwrap();
 
         assert_eq!(cache.stats(1000).thumb_bytes, 0);
@@ -1010,13 +1067,31 @@ mod tests {
         let dir = TempDir::new("thumb-replace");
         let mut cache = Cache::open(dir.path()).unwrap();
         let entry = cache
-            .store("s1", "a.jpg", "a.jpg", real_prepared(800, 600), None, None, None, 100)
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(800, 600),
+                None,
+                None,
+                None,
+                100,
+            )
             .unwrap();
         cache.read_or_make_thumb(&entry.id).unwrap();
         assert!(cache.index().get(&entry.id).unwrap().thumb_bytes.is_some());
 
         let again = cache
-            .store("s1", "a.jpg", "a.jpg", real_prepared(400, 300), None, None, None, 200)
+            .store(
+                "s1",
+                "a.jpg",
+                "a.jpg",
+                real_prepared(400, 300),
+                None,
+                None,
+                None,
+                200,
+            )
             .unwrap();
         assert_eq!(again.thumb_bytes, None);
     }
@@ -1442,7 +1517,10 @@ fn ids_in(dir: &Path) -> Vec<String> {
         .filter_map(|e| e.ok())
         .filter_map(|e| {
             let pfad = e.path();
-            if !matches!(pfad.extension().and_then(|x| x.to_str()), Some("jpg" | "video")) {
+            if !matches!(
+                pfad.extension().and_then(|x| x.to_str()),
+                Some("jpg" | "video")
+            ) {
                 return None;
             }
             pfad.file_stem()

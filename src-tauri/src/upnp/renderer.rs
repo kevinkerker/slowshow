@@ -420,7 +420,9 @@ pub(crate) mod tests {
         assert!(xml.contains("object.item.imageItem.photo"));
         // Die Id in der URL: sonst zeigt Home Assistant das alte Cover aus
         // seinem Zwischenspeicher, wenn das Bild wechselt.
-        assert!(xml.contains("upnp:albumArtURI>http://192.168.1.5:8128/upnp/current.jpg?id=abc123<"));
+        assert!(
+            xml.contains("upnp:albumArtURI>http://192.168.1.5:8128/upnp/current.jpg?id=abc123<")
+        );
         assert!(xml.contains("protocolInfo=\"http-get:*:image/jpeg:*\""));
     }
 
@@ -473,7 +475,10 @@ pub(crate) mod tests {
             media_uri("http://h", &s),
             "http://ha:8123/api/camera_proxy/camera.tuer?token=abc&x=1"
         );
-        assert_eq!(track_uri("http://h", &s), "http://h/upnp/current.jpg?id=x_1");
+        assert_eq!(
+            track_uri("http://h", &s),
+            "http://h/upnp/current.jpg?id=x_1"
+        );
         let ev = last_change_avt("http://h", &s);
         assert!(ev.contains(
             "<AVTransportURI val=\"http://ha:8123/api/camera_proxy/camera.tuer?token=abc&amp;x=1\"/>"
@@ -485,7 +490,10 @@ pub(crate) mod tests {
             external: false,
             ..s
         };
-        assert_eq!(media_uri("http://h", &s), "http://h/upnp/current.jpg?id=x_1");
+        assert_eq!(
+            media_uri("http://h", &s),
+            "http://h/upnp/current.jpg?id=x_1"
+        );
     }
 
     #[test]
@@ -496,7 +504,10 @@ pub(crate) mod tests {
         // Namensraeume stoert das nicht.
         let ohne = "<DIDL-Lite><item><dc:title>Kamera</dc:title></item></DIDL-Lite>";
         assert_eq!(didl_title(ohne).as_deref(), Some("Kamera"));
-        assert_eq!(didl_title("<DIDL-Lite><item><title>  </title></item></DIDL-Lite>"), None);
+        assert_eq!(
+            didl_title("<DIDL-Lite><item><title>  </title></item></DIDL-Lite>"),
+            None
+        );
         assert_eq!(didl_title(""), None);
         assert_eq!(didl_title("kein xml <"), None);
     }

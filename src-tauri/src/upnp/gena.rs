@@ -185,11 +185,7 @@ pub fn property_set(last_change: &str) -> String {
 
 /// Schickt eine Benachrichtigung. `NOTIFY` ist keine Standard-HTTP-Methode;
 /// reqwest traegt sie trotzdem, wenn man sie ihm buchstabiert.
-pub async fn send(
-    client: &reqwest::Client,
-    n: &Notification,
-    body: String,
-) -> Result<(), String> {
+pub async fn send(client: &reqwest::Client, n: &Notification, body: String) -> Result<(), String> {
     let method = reqwest::Method::from_bytes(b"NOTIFY").map_err(|e| e.to_string())?;
     let resp = client
         .request(method, &n.callback)
@@ -217,7 +213,12 @@ mod tests {
     #[test]
     fn abonnieren_vergibt_sid_und_klemmt_die_frist() {
         let subs = Subscriptions::default();
-        let (sid, secs) = subs.subscribe(Service::Avt, vec!["http://ha/cb".into()], "h".into(), 999_999);
+        let (sid, secs) = subs.subscribe(
+            Service::Avt,
+            vec!["http://ha/cb".into()],
+            "h".into(),
+            999_999,
+        );
         assert!(sid.starts_with("uuid:"));
         assert_eq!(secs, MAX_TIMEOUT_SECS);
         let (_, kurz) = subs.subscribe(Service::Avt, vec![], "h".into(), 1);
@@ -258,7 +259,8 @@ mod tests {
         let subs = Subscriptions::default();
         let (sid, _) = subs.subscribe(Service::Avt, vec!["http://weg".into()], "h".into(), 300);
         if let Ok(mut l) = subs.inner.lock() {
-            l.iter_mut().find(|s| s.sid == sid).unwrap().expires = Instant::now() - Duration::from_secs(1);
+            l.iter_mut().find(|s| s.sid == sid).unwrap().expires =
+                Instant::now() - Duration::from_secs(1);
         }
         assert!(subs.due(Service::Avt).is_empty());
         assert!(subs.is_empty(), "der Rueckruf ins Leere ist weg");

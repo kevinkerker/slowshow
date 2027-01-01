@@ -60,7 +60,10 @@ impl Backend for Pappe {
     }
     fn previous(&self) {
         self.update(|s| {
-            let n: u32 = s.current_title[4..8].parse::<u32>().unwrap_or(1).saturating_sub(1);
+            let n: u32 = s.current_title[4..8]
+                .parse::<u32>()
+                .unwrap_or(1)
+                .saturating_sub(1);
             s.current_title = format!("IMG_{n:04}.jpg");
             s.current_id = Some(format!("id{n}"));
         })
@@ -72,7 +75,10 @@ impl Backend for Pappe {
         self.update(|s| s.screen_active = !mute)
     }
     fn stage_external(&self, image: Vec<u8>, title: String, uri: String) -> Result<String, String> {
-        println!("[pappe] fremdbild {title:?} ({} bytes) von {uri}", image.len());
+        println!(
+            "[pappe] fremdbild {title:?} ({} bytes) von {uri}",
+            image.len()
+        );
         self.update(|s| {
             s.current_title = title;
             s.current_id = Some("ext".into());
@@ -108,7 +114,10 @@ impl Backend for Pappe {
 
 #[tokio::main]
 async fn main() {
-    let port: u16 = std::env::args().nth(1).and_then(|p| p.parse().ok()).unwrap_or(8128);
+    let port: u16 = std::env::args()
+        .nth(1)
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8128);
     let udn = format!("uuid:{}", slowshow_lib::upnp::new_uuid());
     let backend = Arc::new(Pappe {
         state: Mutex::new(Snapshot {
@@ -131,7 +140,9 @@ async fn main() {
 
     let (tx, rx) = watch::channel(false);
     let addr = std::net::SocketAddr::from(([0, 0, 0, 0], port));
-    let listener = tokio::net::TcpListener::bind(addr).await.expect("Port frei?");
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .expect("Port frei?");
     println!("[pappe] HTTP auf {addr}, UDN {udn}");
     tokio::spawn(ssdp::run(udn, port, SERVER_HEADER.to_string(), rx));
 

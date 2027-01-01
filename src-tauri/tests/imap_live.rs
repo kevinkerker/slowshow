@@ -53,7 +53,10 @@ async fn verbindet_sich_und_findet_das_postfach() {
         panic!("SLOWSHOW_IMAP_HOST, _USER und _PASS muessen gesetzt sein");
     };
 
-    println!("Verbinde mit {}:{} als {}", cfg.host, cfg.port, cfg.username);
+    println!(
+        "Verbinde mit {}:{} als {}",
+        cfg.host, cfg.port, cfg.username
+    );
 
     match imap::test_connection(&cfg).await {
         Ok(unseen) => {
@@ -108,30 +111,25 @@ async fn holt_ungelesene_nachrichten() {
     };
 
     let mut gesehen = Vec::new();
-    let report = imap::fetch_mails(
-        &cfg,
-        &|_id: &str| false,
-        5,
-        |mail| {
-            println!(
-                "Von {} | Betreff {:?} | {} Bild(er), {} uebersprungen",
-                mail.sender,
-                mail.subject,
-                mail.photos.len(),
-                mail.skipped.len()
-            );
-            for p in &mail.photos {
-                println!("    Anhang {} ({} Bytes)", p.file_name, p.bytes.len());
-            }
-            for s in &mail.skipped {
-                println!("    uebersprungen: {s}");
-            }
-            gesehen.push(mail.sender.clone());
-            // `false`: nicht als gelesen markieren. Ein Test soll den Zustand
-            // des Postfachs so wenig wie moeglich veraendern.
-            false
-        },
-    )
+    let report = imap::fetch_mails(&cfg, &|_id: &str| false, 5, |mail| {
+        println!(
+            "Von {} | Betreff {:?} | {} Bild(er), {} uebersprungen",
+            mail.sender,
+            mail.subject,
+            mail.photos.len(),
+            mail.skipped.len()
+        );
+        for p in &mail.photos {
+            println!("    Anhang {} ({} Bytes)", p.file_name, p.bytes.len());
+        }
+        for s in &mail.skipped {
+            println!("    uebersprungen: {s}");
+        }
+        gesehen.push(mail.sender.clone());
+        // `false`: nicht als gelesen markieren. Ein Test soll den Zustand
+        // des Postfachs so wenig wie moeglich veraendern.
+        false
+    })
     .await
     .expect("Abruf muss durchlaufen");
 

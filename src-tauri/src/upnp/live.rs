@@ -231,7 +231,7 @@ async fn pump(
 
         let due = progress
             .last_shown
-            .map_or(true, |t| t.elapsed() >= limits.gap);
+            .is_none_or(|t| t.elapsed() >= limits.gap);
         if !due {
             continue;
         }

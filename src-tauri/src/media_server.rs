@@ -102,9 +102,7 @@ async fn serve_media(
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
 
-    let range_header = headers
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok());
+    let range_header = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
 
     let (status, start, len, content_range) = if let Some(raw) = range_header {
         let Some((s, e)) = parse_byte_range(raw, total_len) else {

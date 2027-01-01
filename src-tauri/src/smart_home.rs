@@ -378,7 +378,11 @@ mod tests {
             "http://",
             "kein url",
         ] {
-            assert_eq!(sanitize_url(bad), "", "{bad} haette abgewiesen werden muessen");
+            assert_eq!(
+                sanitize_url(bad),
+                "",
+                "{bad} haette abgewiesen werden muessen"
+            );
         }
     }
 
@@ -407,7 +411,10 @@ mod tests {
     #[test]
     fn mit_adresse_oeffnet_der_tipp_die_ansicht_e_73() {
         let req = plan_open(&eingerichtet()).expect("muss oeffnen");
-        assert_eq!(req.url, "http://homeassistant.local:8123/wandtablet/jetzt?kiosk");
+        assert_eq!(
+            req.url,
+            "http://homeassistant.local:8123/wandtablet/jetzt?kiosk"
+        );
         assert_eq!(req.timeout_seconds, TIMEOUT_DEFAULT_SECS);
         assert!(req.show_button);
         assert_eq!(req.corner, 1, "oben rechts");
@@ -505,13 +512,19 @@ mod tests {
             url: "http://homeassistant.local:8123/wandtablet/kamera?kiosk".into(),
             ..a.clone()
         };
-        assert!(needs_reconfigure(&a, &andere_adresse), "neue Adresse wird geladen");
+        assert!(
+            needs_reconfigure(&a, &andere_adresse),
+            "neue Adresse wird geladen"
+        );
 
         let geleert = SmartHomeConfig {
             url: String::new(),
             ..a.clone()
         };
-        assert!(needs_reconfigure(&a, &geleert), "leere Adresse zerstoert die WebView");
+        assert!(
+            needs_reconfigure(&a, &geleert),
+            "leere Adresse zerstoert die WebView"
+        );
 
         let kuerzer = SmartHomeConfig {
             timeout_seconds: 60,
@@ -526,9 +539,15 @@ mod tests {
         assert!(!view.is_open());
         assert!(!view.mark_open(), "war vorher zu");
         assert!(view.is_open());
-        assert!(view.mark_open(), "zweites Oeffnen erkennt die offene Ansicht");
+        assert!(
+            view.mark_open(),
+            "zweites Oeffnen erkennt die offene Ansicht"
+        );
         assert!(view.mark_closed(), "war offen");
-        assert!(!view.mark_closed(), "doppeltes Schliessen meldet nichts mehr");
+        assert!(
+            !view.mark_closed(),
+            "doppeltes Schliessen meldet nichts mehr"
+        );
         assert!(!view.is_open());
     }
 

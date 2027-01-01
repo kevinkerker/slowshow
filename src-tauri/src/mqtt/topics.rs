@@ -401,7 +401,10 @@ mod tests {
         for name in ["battery", "battery_temperature"] {
             let e = d
                 .iter()
-                .find(|x| x.topic.ends_with(&format!("/sensor/slowshow/{name}/config")))
+                .find(|x| {
+                    x.topic
+                        .ends_with(&format!("/sensor/slowshow/{name}/config"))
+                })
                 .unwrap_or_else(|| panic!("{name} fehlt"));
             assert_eq!(e.payload["availability_topic"], "slowshow/availability");
             assert!(
@@ -451,10 +454,14 @@ mod tests {
         let d = discovery(&t, "homeassistant");
         let schalter = d
             .iter()
-            .find(|x| x.topic.ends_with("/switch/slowshow/device_brightness/config"))
+            .find(|x| {
+                x.topic
+                    .ends_with("/switch/slowshow/device_brightness/config")
+            })
             .expect("Schalter fehlt");
         assert_eq!(
-            schalter.payload["command_topic"], "slowshow/cmd/device_brightness"
+            schalter.payload["command_topic"],
+            "slowshow/cmd/device_brightness"
         );
         assert_eq!(
             schalter.payload["value_template"],

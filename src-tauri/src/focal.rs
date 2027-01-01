@@ -134,11 +134,8 @@ fn detect_faces_focal(img: &DynamicImage) -> Option<FocalPoint> {
     let x_span = (rw as f32 / MODEL_W as f32).max(1e-4);
     let y_span = (rh as f32 / MODEL_H as f32).max(1e-4);
 
-    let tensor = Tensor::from_shape(
-        &[1, 3, MODEL_H as usize, MODEL_W as usize],
-        &input_data,
-    )
-    .ok()?;
+    let tensor =
+        Tensor::from_shape(&[1, 3, MODEL_H as usize, MODEL_W as usize], &input_data).ok()?;
     let outputs = model.run(tvec!(tensor.into())).ok()?;
     if outputs.len() < 2 {
         return None;

@@ -140,7 +140,11 @@ pub fn current_slide(state: State<'_, AppState>) -> Option<Slide> {
 /// Geste beendet ein Fremdbild aus Home Assistant (E-52), der Takt laesst es
 /// haengen und bekommt dasselbe Bild zurueck.
 #[tauri::command]
-pub fn next_slide(app: AppHandle, state: State<'_, AppState>, manual: Option<bool>) -> Option<Slide> {
+pub fn next_slide(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    manual: Option<bool>,
+) -> Option<Slide> {
     if manual.unwrap_or(false) {
         crate::control::finish_external(&app);
     }
@@ -148,7 +152,11 @@ pub fn next_slide(app: AppHandle, state: State<'_, AppState>, manual: Option<boo
 }
 
 #[tauri::command]
-pub fn prev_slide(app: AppHandle, state: State<'_, AppState>, manual: Option<bool>) -> Option<Slide> {
+pub fn prev_slide(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    manual: Option<bool>,
+) -> Option<Slide> {
     if manual.unwrap_or(false) {
         crate::control::finish_external(&app);
     }

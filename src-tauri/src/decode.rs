@@ -909,7 +909,13 @@ mod tests {
     fn haelt_die_gesperrten_formate_weiter_draussen() {
         // Gegenprobe zu E-37: GIF ist herausgenommen worden, E-04 und E-07
         // gelten unveraendert.
-        for name in ["oma.heic", "urlaub.HEIF", "clip.mkv", "clip.avi", "foto.avif"] {
+        for name in [
+            "oma.heic",
+            "urlaub.HEIF",
+            "clip.mkv",
+            "clip.avi",
+            "foto.avif",
+        ] {
             assert_eq!(classify(name), FileClass::Skipped, "{name}");
         }
         for name in ["clip.mp4", "clip.mov", "clip.webm"] {

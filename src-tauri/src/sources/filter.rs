@@ -48,9 +48,7 @@ fn clean(path: &str) -> String {
 /// fremde Ordner hinein, auch wenn er deren Bilder dann verwarf.
 fn within(path: &str, dir: &str) -> bool {
     path == dir
-        || (path.len() > dir.len()
-            && path.starts_with(dir)
-            && path.as_bytes()[dir.len()] == b'/')
+        || (path.len() > dir.len() && path.starts_with(dir) && path.as_bytes()[dir.len()] == b'/')
 }
 
 impl FolderFilter {
@@ -235,7 +233,10 @@ mod tests {
         assert!(!f.file_allowed("Sent/IMG-20241227-WA0100.jpg"));
         assert!(!f.file_allowed("Private/x.jpg"));
         assert!(!f.descend("Sent"));
-        assert!(f.file_allowed("Status/x.jpg"), "neue Ordner kommen automatisch dazu");
+        assert!(
+            f.file_allowed("Status/x.jpg"),
+            "neue Ordner kommen automatisch dazu"
+        );
     }
 
     #[test]
@@ -244,7 +245,10 @@ mod tests {
         assert!(!f.file_allowed("Familie/1.jpg"));
         assert!(!f.file_allowed("Familie/2024/1.jpg"));
         assert!(f.file_allowed("Familie/2025/1.jpg"));
-        assert!(f.file_allowed("Familie/2025/Sommer/1.jpg"), "vererbt nach unten");
+        assert!(
+            f.file_allowed("Familie/2025/Sommer/1.jpg"),
+            "vererbt nach unten"
+        );
         assert!(f.descend("Familie"), "sonst waere 2025 unerreichbar");
     }
 
@@ -278,10 +282,16 @@ mod tests {
         let alt = FolderFilter::of(&source(&["Urlaub", "/Familie/2025/"], &[], None, None));
         assert!(alt.file_allowed("Urlaub/1.jpg"));
         assert!(alt.file_allowed("Urlaub/2025/1.jpg"));
-        assert!(alt.file_allowed("Familie/2025/1.jpg"), "Schraegstriche am Rand wie frueher");
+        assert!(
+            alt.file_allowed("Familie/2025/1.jpg"),
+            "Schraegstriche am Rand wie frueher"
+        );
         assert!(!alt.file_allowed("Familie/1.jpg"));
         assert!(!alt.file_allowed("Dokumente/1.jpg"));
-        assert!(!alt.file_allowed("1.jpg"), "Wurzeldateien fielen mit Filter weg");
+        assert!(
+            !alt.file_allowed("1.jpg"),
+            "Wurzeldateien fielen mit Filter weg"
+        );
 
         let ohne = FolderFilter::of(&source(&[], &[], None, None));
         assert!(ohne.file_allowed("1.jpg"), "ohne Filter zaehlte alles");
@@ -297,11 +307,13 @@ mod tests {
 
     #[test]
     fn eintrag_erkennt_nomedia_und_unterordner() {
-        let e = SubfolderEntry::from_children("Sent", "Sent", [(".nomedia", false), ("a.jpg", false)]);
+        let e =
+            SubfolderEntry::from_children("Sent", "Sent", [(".nomedia", false), ("a.jpg", false)]);
         assert!(e.nomedia);
         assert!(!e.has_children);
 
-        let e = SubfolderEntry::from_children("Urlaub", "Urlaub", [("2025", true), ("a.jpg", false)]);
+        let e =
+            SubfolderEntry::from_children("Urlaub", "Urlaub", [("2025", true), ("a.jpg", false)]);
         assert!(!e.nomedia);
         assert!(e.has_children);
     }

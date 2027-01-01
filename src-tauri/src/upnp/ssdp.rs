@@ -40,7 +40,11 @@ pub fn multicast_target() -> SocketAddr {
 
 /// Alle Zieltypen, unter denen der Rahmen zu finden ist.
 pub fn targets(udn: &str) -> Vec<String> {
-    let mut t = vec!["upnp:rootdevice".to_string(), udn.to_string(), DEVICE_TYPE.to_string()];
+    let mut t = vec![
+        "upnp:rootdevice".to_string(),
+        udn.to_string(),
+        DEVICE_TYPE.to_string(),
+    ];
     t.extend(Service::ALL.iter().map(|s| s.service_type().to_string()));
     t
 }
@@ -74,7 +78,11 @@ pub fn parse_msearch(text: &str) -> Option<String> {
             _ => {}
         }
     }
-    if discover { st } else { None }
+    if discover {
+        st
+    } else {
+        None
+    }
 }
 
 /// Auf welche unserer Zieltypen eine Suche nach `st` passt.
@@ -163,7 +171,11 @@ pub fn local_ip_toward(peer: IpAddr) -> Option<IpAddr> {
     let probe = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     probe.connect(SocketAddr::new(peer, PORT)).ok()?;
     let ip = probe.local_addr().ok()?.ip();
-    if ip.is_unspecified() { None } else { Some(ip) }
+    if ip.is_unspecified() {
+        None
+    } else {
+        Some(ip)
+    }
 }
 
 pub fn location(ip: IpAddr, http_port: u16) -> String {
@@ -254,16 +266,25 @@ mod tests {
 
     #[test]
     fn ignoriert_alles_was_keine_suche_ist() {
-        assert_eq!(parse_msearch("NOTIFY * HTTP/1.1\r\nNTS: ssdp:alive\r\n\r\n"), None);
+        assert_eq!(
+            parse_msearch("NOTIFY * HTTP/1.1\r\nNTS: ssdp:alive\r\n\r\n"),
+            None
+        );
         assert_eq!(parse_msearch("HTTP/1.1 200 OK\r\nST: x\r\n\r\n"), None);
         // Ohne "ssdp:discover" ist es keine Suche.
-        assert_eq!(parse_msearch("M-SEARCH * HTTP/1.1\r\nST: ssdp:all\r\n\r\n"), None);
+        assert_eq!(
+            parse_msearch("M-SEARCH * HTTP/1.1\r\nST: ssdp:all\r\n\r\n"),
+            None
+        );
     }
 
     #[test]
     fn beantwortet_genau_die_passenden_ziele() {
         assert_eq!(matching_targets("ssdp:all", UDN).len(), 6);
-        assert_eq!(matching_targets("upnp:rootdevice", UDN), vec!["upnp:rootdevice"]);
+        assert_eq!(
+            matching_targets("upnp:rootdevice", UDN),
+            vec!["upnp:rootdevice"]
+        );
         assert_eq!(matching_targets(DEVICE_TYPE, UDN), vec![DEVICE_TYPE]);
         assert_eq!(matching_targets(UDN, UDN), vec![UDN]);
         // Home Assistant sucht genau danach (manifest.json der dlna_dmr).
@@ -283,14 +304,31 @@ mod tests {
 
     #[test]
     fn antwort_und_ankuendigung_tragen_die_pflichtfelder() {
-        let r = response(DEVICE_TYPE, UDN, "http://10.0.0.5:8128/upnp/device.xml", "Test/1.0");
+        let r = response(
+            DEVICE_TYPE,
+            UDN,
+            "http://10.0.0.5:8128/upnp/device.xml",
+            "Test/1.0",
+        );
         assert!(r.starts_with("HTTP/1.1 200 OK\r\n"));
-        for key in ["CACHE-CONTROL: max-age=1800", "EXT:", "LOCATION: http://10.0.0.5:8128/upnp/device.xml", "SERVER: Test/1.0", &format!("ST: {DEVICE_TYPE}"), &format!("USN: {UDN}::{DEVICE_TYPE}")] {
+        for key in [
+            "CACHE-CONTROL: max-age=1800",
+            "EXT:",
+            "LOCATION: http://10.0.0.5:8128/upnp/device.xml",
+            "SERVER: Test/1.0",
+            &format!("ST: {DEVICE_TYPE}"),
+            &format!("USN: {UDN}::{DEVICE_TYPE}"),
+        ] {
             assert!(r.contains(key), "{key}");
         }
         assert!(r.ends_with("\r\n\r\n"));
 
-        let a = alive("upnp:rootdevice", UDN, "http://10.0.0.5:8128/upnp/device.xml", "Test/1.0");
+        let a = alive(
+            "upnp:rootdevice",
+            UDN,
+            "http://10.0.0.5:8128/upnp/device.xml",
+            "Test/1.0",
+        );
         assert!(a.starts_with("NOTIFY * HTTP/1.1\r\n"));
         assert!(a.contains("HOST: 239.255.255.250:1900"));
         assert!(a.contains("NTS: ssdp:alive"));
@@ -309,15 +347,28 @@ mod tests {
         let boot = format!("BOOTID.UPNP.ORG: {}\r\n", boot_id());
         let cfg = format!("CONFIGID.UPNP.ORG: {CONFIG_ID}\r\n");
         for msg in [
-            response(DEVICE_TYPE, UDN, "http://10.0.0.5:8128/upnp/device.xml", "Test/1.0"),
-            alive("upnp:rootdevice", UDN, "http://10.0.0.5:8128/upnp/device.xml", "Test/1.0"),
+            response(
+                DEVICE_TYPE,
+                UDN,
+                "http://10.0.0.5:8128/upnp/device.xml",
+                "Test/1.0",
+            ),
+            alive(
+                "upnp:rootdevice",
+                UDN,
+                "http://10.0.0.5:8128/upnp/device.xml",
+                "Test/1.0",
+            ),
             byebye("upnp:rootdevice", UDN),
         ] {
             assert!(msg.contains(&boot), "BOOTID fehlt in:\n{msg}");
             assert!(msg.contains(&cfg), "CONFIGID fehlt in:\n{msg}");
             // Kopfzeilen enden mit der Leerzeile, nichts haengt dahinter.
             assert!(msg.ends_with("\r\n\r\n"), "Ende falsch in:\n{msg}");
-            assert!(!msg.contains("\r\n\r\n\r\n"), "doppelte Leerzeile in:\n{msg}");
+            assert!(
+                !msg.contains("\r\n\r\n\r\n"),
+                "doppelte Leerzeile in:\n{msg}"
+            );
         }
     }
 
@@ -325,7 +376,10 @@ mod tests {
     fn bootid_ist_je_prozess_fest_und_plausibel_e_57() {
         let a = boot_id();
         let b = boot_id();
-        assert_eq!(a, b, "innerhalb eines Starts darf sich die BOOTID nicht aendern");
+        assert_eq!(
+            a, b,
+            "innerhalb eines Starts darf sich die BOOTID nicht aendern"
+        );
         // Sekunden seit 1970, also irgendwann nach 2020 und innerhalb 31 Bit.
         assert!(a > 1_577_836_800, "war: {a}");
         assert!(a <= i32::MAX as u32);

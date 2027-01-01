@@ -108,7 +108,10 @@ mod tests {
         }
         assert_eq!(s.len(), SEEN_LIMIT);
         assert!(!s.contains("id0"), "die aeltesten sind weg");
-        assert!(s.contains(&format!("id{}", SEEN_LIMIT + 9)), "die juengste ist da");
+        assert!(
+            s.contains(&format!("id{}", SEEN_LIMIT + 9)),
+            "die juengste ist da"
+        );
     }
 
     #[test]

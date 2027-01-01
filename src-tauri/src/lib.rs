@@ -46,11 +46,11 @@ pub mod upnp;
 
 use mqtt::MqttService;
 use remote::RemoteServer;
-use upnp::UpnpService;
 use state::{events, AppState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{Emitter, Manager};
+use upnp::UpnpService;
 
 /// Gesetzt, sobald die App wirklich beendet wird.
 ///
@@ -133,7 +133,9 @@ pub fn run() {
                     out.finish(format_args!(
                         "{}",
                         log_line(
-                            &chrono::Local::now().format("%Y-%m-%d %H:%M:%S%z").to_string(),
+                            &chrono::Local::now()
+                                .format("%Y-%m-%d %H:%M:%S%z")
+                                .to_string(),
                             record.level(),
                             record.target(),
                             message,
@@ -392,10 +394,7 @@ fn serve_image(
             .unwrap_or_else(|_| not_found());
     }
 
-    let range_header = request
-        .headers()
-        .get("range")
-        .and_then(|v| v.to_str().ok());
+    let range_header = request.headers().get("range").and_then(|v| v.to_str().ok());
     let Some(payload) = cache.read_media(id, range_header) else {
         log::debug!("Nicht im Cache: {name}");
         return not_found();
@@ -407,12 +406,10 @@ fn serve_image(
         .header("Content-Length", payload.bytes.len().to_string())
         .header("Cache-Control", "public, max-age=86400");
     if let Some((start, end)) = payload.range {
-        builder = builder
-            .status(206)
-            .header(
-                "Content-Range",
-                format!("bytes {start}-{end}/{}", payload.total_len),
-            );
+        builder = builder.status(206).header(
+            "Content-Range",
+            format!("bytes {start}-{end}/{}", payload.total_len),
+        );
     } else {
         builder = builder.status(200);
     }
@@ -561,8 +558,8 @@ mod tests {
     /// waere bei einem Aufraeumen der Konfiguration leicht wieder drin.
     #[test]
     fn fenster_entstehen_erst_nach_dem_zustand_e_54() {
-        let conf: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json lesbar");
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
+            .expect("tauri.conf.json lesbar");
         let windows = conf["app"]["windows"]
             .as_array()
             .expect("tauri.conf.json: app.windows ist eine Liste");

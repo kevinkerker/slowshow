@@ -97,10 +97,8 @@ pub struct FetchReport {
 /// den Ernstfall, ist keiner.
 async fn connect(
     cfg: &MailboxConfig,
-) -> Result<
-    async_imap::Session<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>,
-    MailError,
-> {
+) -> Result<async_imap::Session<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>, MailError>
+{
     let tcp = tokio::net::TcpStream::connect((cfg.host.as_str(), cfg.port))
         .await
         .map_err(|source| MailError::Connect {

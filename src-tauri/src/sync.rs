@@ -650,7 +650,10 @@ mod tests {
         // Adresse jeder Datei nennt.
         for i in 1..READ_FAILURE_LIMIT {
             let e = DavError::Url(format!("Datei nicht lesbar: content://x/{i}"));
-            assert!(!r.fail_read(&e, &mut streak), "Fehler {i} laesst weiterlaufen");
+            assert!(
+                !r.fail_read(&e, &mut streak),
+                "Fehler {i} laesst weiterlaufen"
+            );
         }
         let e = DavError::Url("Datei nicht lesbar: content://x/letzte".into());
         assert!(r.fail_read(&e, &mut streak), "der zehnte beendet den Lauf");
@@ -682,7 +685,10 @@ mod tests {
 
         let mut r = SyncReport::for_source("s");
         let anderes = crate::cache::CacheError::Io(std::io::ErrorKind::PermissionDenied.into());
-        assert!(!r.fail_store(&anderes), "ein Einzelfehler laesst den Lauf weiterlaufen");
+        assert!(
+            !r.fail_store(&anderes),
+            "ein Einzelfehler laesst den Lauf weiterlaufen"
+        );
         assert!(r.error.is_none());
         assert!(r.first_failure.unwrap().starts_with("Ablegen:"));
     }

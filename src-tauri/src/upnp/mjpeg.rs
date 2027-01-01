@@ -289,8 +289,12 @@ mod tests {
 
     #[test]
     fn erkennt_den_strom_am_content_type() {
-        assert!(is_multipart_stream("multipart/x-mixed-replace; boundary=--frameboundary"));
-        assert!(is_multipart_stream("Multipart/X-Mixed-Replace;boundary=abc"));
+        assert!(is_multipart_stream(
+            "multipart/x-mixed-replace; boundary=--frameboundary"
+        ));
+        assert!(is_multipart_stream(
+            "Multipart/X-Mixed-Replace;boundary=abc"
+        ));
         assert!(!is_multipart_stream("image/jpeg"));
         assert!(!is_multipart_stream("multipart/form-data; boundary=x"));
     }
@@ -347,7 +351,8 @@ mod tests {
     #[test]
     fn versteht_den_regelkonformen_trenner_mit_vier_strichen() {
         // RFC 2046: im Rumpf steht `--` plus Trenner, hier also vier Striche.
-        let mut buf = b"----frameboundary\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\r\n".to_vec();
+        let mut buf =
+            b"----frameboundary\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\r\n".to_vec();
         buf.extend_from_slice(JPEG);
         buf.extend_from_slice(b"\r\n----frameboundary\r\n");
         assert_eq!(
@@ -489,6 +494,9 @@ mod tests {
     fn kommt_mit_reinen_lf_zeilenenden_zurecht() {
         let mut buf = b"--abc\nContent-Type: image/jpeg\nContent-Length: 4\n\n".to_vec();
         buf.extend_from_slice(JPEG);
-        assert!(matches!(first_part(&buf, Some("abc")), Part::Complete { .. }));
+        assert!(matches!(
+            first_part(&buf, Some("abc")),
+            Part::Complete { .. }
+        ));
     }
 }

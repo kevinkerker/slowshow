@@ -397,7 +397,10 @@ mod tests {
             brightness: Some(50),
             ..Default::default()
         };
-        assert!(apply_patch(&mut c, &patch), "Uebernahme muss gemeldet werden");
+        assert!(
+            apply_patch(&mut c, &patch),
+            "Uebernahme muss gemeldet werden"
+        );
         assert_eq!(c.brightness.level, 50);
         assert!(!c.brightness.device_controlled);
     }
@@ -460,6 +463,9 @@ mod tests {
             describe_patch(&patch, true),
             "Anzeigedauer 20 s, Helligkeit 50, Gerätesteuerung aus"
         );
-        assert_eq!(describe_patch(&ConfigPatch::default(), false), "keine Änderung");
+        assert_eq!(
+            describe_patch(&ConfigPatch::default(), false),
+            "keine Änderung"
+        );
     }
 }

@@ -81,7 +81,11 @@ pub fn playback_stats(
     let alle: Vec<&CacheEntry> = index.values().collect();
     let bestand: Vec<&CacheEntry> = alle.iter().copied().filter(|e| eligible(e)).collect();
 
-    let mut meist: Vec<&CacheEntry> = bestand.iter().copied().filter(|e| e.show_count > 0).collect();
+    let mut meist: Vec<&CacheEntry> = bestand
+        .iter()
+        .copied()
+        .filter(|e| e.show_count > 0)
+        .collect();
     // Bei gleicher Zahl der Dateiname, damit die Liste zwischen zwei Aufrufen
     // nicht springt — `HashMap` gibt keine Reihenfolge vor.
     meist.sort_by(|a, b| {
@@ -107,7 +111,11 @@ pub fn playback_stats(
         never_shown: bestand.iter().filter(|e| e.show_count == 0).count(),
         bag_remaining,
         cycles,
-        most_shown: meist.iter().take(TOP_LIMIT).map(|e| TopEntry::from(*e)).collect(),
+        most_shown: meist
+            .iter()
+            .take(TOP_LIMIT)
+            .map(|e| TopEntry::from(*e))
+            .collect(),
         longest_unseen: laengst
             .iter()
             .take(TOP_LIMIT)
@@ -145,10 +153,7 @@ pub const UNKNOWN_LABEL: &str = "—";
 /// Kalenderjahr die Zeitzone braucht — dieselbe Funktion wie in `playlist`,
 /// damit die Aufschlüsselung und der Jahresfilter nicht verschiedene Jahre
 /// meinen.
-pub fn storage_breakdown(
-    index: &CacheIndex,
-    year_of: &dyn Fn(i64) -> i32,
-) -> StorageBreakdown {
+pub fn storage_breakdown(index: &CacheIndex, year_of: &dyn Fn(i64) -> i32) -> StorageBreakdown {
     use std::collections::HashMap;
 
     let mut jahre: HashMap<String, (usize, u64)> = HashMap::new();
@@ -360,9 +365,7 @@ pub fn parse_backup(json: &str) -> Result<Backup, BackupError> {
         serde_json::from_str(json).map_err(|e| BackupError::Malformed(e.to_string()))?;
 
     match probe.schema_version {
-        None => Err(BackupError::Malformed(
-            "Feld „schemaVersion\" fehlt".into(),
-        )),
+        None => Err(BackupError::Malformed("Feld „schemaVersion\" fehlt".into())),
         Some(v) if v > SCHEMA_VERSION => Err(BackupError::TooNew {
             found: v,
             supported: SCHEMA_VERSION,
@@ -639,7 +642,11 @@ pub fn diagnostic_report(input: &DiagnosticInput<'_>) -> String {
     let _ = writeln!(out, "Eintraege ohne Datei      {}", ch.missing_files.len());
     let _ = writeln!(out, "Dateien ohne Eintrag      {}", ch.orphan_files.len());
     let _ = writeln!(out, "verwaiste Vorschaubilder  {}", ch.orphan_thumbs.len());
-    let _ = writeln!(out, "freigebbar                {} Bytes", ch.reclaimable_bytes);
+    let _ = writeln!(
+        out,
+        "freigebbar                {} Bytes",
+        ch.reclaimable_bytes
+    );
     let _ = writeln!(out);
 
     let _ = writeln!(out, "Abruf-Protokoll (letzte {})", input.fetch_log.len());
@@ -786,12 +793,28 @@ mod tests {
         };
         let storage = StorageBreakdown {
             by_year: vec![
-                StorageGroup { label: "2026".into(), count: 106, bytes: 91_000_000 },
-                StorageGroup { label: UNKNOWN_LABEL.into(), count: 2, bytes: 2_100_000 },
+                StorageGroup {
+                    label: "2026".into(),
+                    count: 106,
+                    bytes: 91_000_000,
+                },
+                StorageGroup {
+                    label: UNKNOWN_LABEL.into(),
+                    count: 2,
+                    bytes: 2_100_000,
+                },
             ],
             by_sender: vec![
-                StorageGroup { label: "tochter@example.org".into(), count: 2, bytes: 2_100_000 },
-                StorageGroup { label: "oma@example.org".into(), count: 1, bytes: 900_000 },
+                StorageGroup {
+                    label: "tochter@example.org".into(),
+                    count: 2,
+                    bytes: 2_100_000,
+                },
+                StorageGroup {
+                    label: "oma@example.org".into(),
+                    count: 1,
+                    bytes: 900_000,
+                },
             ],
         };
         let check = DatabaseCheck {
@@ -907,15 +930,24 @@ mod tests {
     fn kuerzt_serverfehler_auf_die_erste_zeile() {
         // Mehrzeilige Antworten tragen die Diagnose in der ersten Zeile und
         // oft eine Sitzungskennung in der zweiten.
-        assert_eq!(kurzfassung("Abgelehnt
-Sitzung 4711-abc"), "Abgelehnt");
+        assert_eq!(
+            kurzfassung(
+                "Abgelehnt
+Sitzung 4711-abc"
+            ),
+            "Abgelehnt"
+        );
     }
 
     #[test]
     fn kuerzt_zu_lange_serverfehler() {
         let lang = "x".repeat(500);
         let k = kurzfassung(&lang);
-        assert_eq!(k.chars().count(), ERROR_SNIPPET + 1, "200 Zeichen plus Auslassung");
+        assert_eq!(
+            k.chars().count(),
+            ERROR_SNIPPET + 1,
+            "200 Zeichen plus Auslassung"
+        );
         assert!(k.ends_with('…'));
     }
 
@@ -939,8 +971,8 @@ Sitzung 4711-abc"), "Abgelehnt");
     fn bericht_nennt_was_zur_fehlersuche_taugt() {
         let b = beispielbericht();
         for noetig in [
-            "23043RP34G",            // Geraet
-            "Android      15",       // Systemfassung
+            "23043RP34G",                                           // Geraet
+            "Android      15",                                      // Systemfassung
             "Postfach (auch gelesene: true", // Einstellung, die Verhalten erklaert
             "FEHLER: Anmeldung abgelehnt",   // der eigentliche Vorfall
             "nie gezeigt       544",         // Bestand
@@ -992,7 +1024,10 @@ Sitzung 4711-abc"), "Abgelehnt");
             }
         );
         let text = err.to_string();
-        assert!(text.contains("99"), "die Zahl gehoert in die Meldung: {text}");
+        assert!(
+            text.contains("99"),
+            "die Zahl gehoert in die Meldung: {text}"
+        );
         assert!(
             text.contains("aktualisieren"),
             "und die naechste Handlung: {text}"
@@ -1020,9 +1055,7 @@ Sitzung 4711-abc"), "Abgelehnt");
         // seither Einstellungen dazugekommen sind — und umgekehrt stoert ein
         // Feld nicht, das es hier nicht mehr gibt.
         let cfg = serde_json::to_string(&crate::model::AppConfig::default()).unwrap();
-        let json = format!(
-            r#"{{"schemaVersion":1,"createdAt":0,"nochWas":true,"config":{cfg}}}"#
-        );
+        let json = format!(r#"{{"schemaVersion":1,"createdAt":0,"nochWas":true,"config":{cfg}}}"#);
         assert!(parse_backup(&json).is_ok());
     }
 
@@ -1133,7 +1166,11 @@ Sitzung 4711-abc"), "Abgelehnt");
         ]);
         let b = storage_breakdown(&idx, &jahr);
 
-        assert_eq!(b.by_sender.len(), 2, "Bilder ohne Absender zaehlen nicht mit");
+        assert_eq!(
+            b.by_sender.len(),
+            2,
+            "Bilder ohne Absender zaehlen nicht mit"
+        );
         assert_eq!(b.by_sender[0].label, "opa@example.org");
         // Gross- und Kleinschreibung darf nicht trennen, sonst erschiene die
         // Oma zweimal mit je der Haelfte.
@@ -1151,7 +1188,11 @@ Sitzung 4711-abc"), "Abgelehnt");
         for _ in 0..5 {
             assert_eq!(storage_breakdown(&idx, &jahr), erst);
         }
-        assert_eq!(b_labels(&erst), vec!["a@x", "b@x"], "bei Gleichstand alphabetisch");
+        assert_eq!(
+            b_labels(&erst),
+            vec!["a@x", "b@x"],
+            "bei Gleichstand alphabetisch"
+        );
     }
 
     fn b_labels(b: &StorageBreakdown) -> Vec<&str> {
@@ -1192,7 +1233,10 @@ Sitzung 4711-abc"), "Abgelehnt");
         let c = check_database(&idx, &["a".into()], &["a".into(), "alt".into()], &|_| 100);
 
         assert_eq!(c.orphan_thumbs, vec!["alt"]);
-        assert_eq!(c.reclaimable_bytes, 100, "nur das verwaiste, nicht das gute");
+        assert_eq!(
+            c.reclaimable_bytes, 100,
+            "nur das verwaiste, nicht das gute"
+        );
     }
 
     #[test]
@@ -1289,7 +1333,11 @@ Sitzung 4711-abc"), "Abgelehnt");
         for _ in 0..5 {
             assert_eq!(playback_stats(&idx, &alles, 0, 0), erst);
         }
-        let namen: Vec<&str> = erst.most_shown.iter().map(|e| e.file_name.as_str()).collect();
+        let namen: Vec<&str> = erst
+            .most_shown
+            .iter()
+            .map(|e| e.file_name.as_str())
+            .collect();
         assert_eq!(namen, vec!["gleich-a.jpg", "gleich-b.jpg", "gleich-c.jpg"]);
     }
 

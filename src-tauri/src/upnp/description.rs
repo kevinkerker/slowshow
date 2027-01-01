@@ -390,7 +390,10 @@ fn rcs_scpd() -> String {
         ),
         ("GetMute", &[ID, CHANNEL, ("CurrentMute", Out, "Mute")]),
         ("SetMute", &[ID, CHANNEL, ("DesiredMute", In, "Mute")]),
-        ("GetVolume", &[ID, CHANNEL, ("CurrentVolume", Out, "Volume")]),
+        (
+            "GetVolume",
+            &[ID, CHANNEL, ("CurrentVolume", Out, "Volume")],
+        ),
         ("SetVolume", &[ID, CHANNEL, ("DesiredVolume", In, "Volume")]),
     ];
     let vars = [
@@ -450,7 +453,13 @@ fn cm_scpd() -> String {
         evented("CurrentConnectionIDs", "string"),
         choice(
             "A_ARG_TYPE_ConnectionStatus",
-            &["OK", "ContentFormatMismatch", "InsufficientBandwidth", "UnreliableChannel", "Unknown"],
+            &[
+                "OK",
+                "ContentFormatMismatch",
+                "InsufficientBandwidth",
+                "UnreliableChannel",
+                "Unknown",
+            ],
         ),
         var("A_ARG_TYPE_ConnectionManager", "string"),
         choice("A_ARG_TYPE_Direction", &["Input", "Output"]),
@@ -544,9 +553,7 @@ mod tests {
         // nach; ein Tippfehler dort ist ein Dienst ohne Aktionen.
         for svc in Service::ALL {
             let xml = svc.scpd();
-            let vars: Vec<String> = text_after(&xml, "name")
-                .into_iter()
-                .collect();
+            let vars: Vec<String> = text_after(&xml, "name").into_iter().collect();
             for related in text_after(&xml, "relatedStateVariable") {
                 assert!(
                     vars.contains(&related),

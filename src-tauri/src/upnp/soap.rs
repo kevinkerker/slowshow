@@ -206,7 +206,10 @@ mod tests {
         // Metadaten kommen als maskiertes XML im Text an.
         let xml = r#"<s:Envelope xmlns:s="x"><s:Body><u:SetAVTransportURI xmlns:u="y"><CurrentURIMetaData>&lt;DIDL-Lite&gt;&amp;&lt;/DIDL-Lite&gt;</CurrentURIMetaData></u:SetAVTransportURI></s:Body></s:Envelope>"#;
         let a = parse_action(xml).unwrap();
-        assert_eq!(a.arg("CurrentURIMetaData"), Some("<DIDL-Lite>&</DIDL-Lite>"));
+        assert_eq!(
+            a.arg("CurrentURIMetaData"),
+            Some("<DIDL-Lite>&</DIDL-Lite>")
+        );
     }
 
     #[test]
@@ -222,7 +225,9 @@ mod tests {
             "GetVolume",
             &[("CurrentVolume", "42".into()), ("Note", "a<b".into())],
         );
-        assert!(r.contains("<u:GetVolumeResponse xmlns:u=\"urn:schemas-upnp-org:service:RenderingControl:1\">"));
+        assert!(r.contains(
+            "<u:GetVolumeResponse xmlns:u=\"urn:schemas-upnp-org:service:RenderingControl:1\">"
+        ));
         assert!(r.contains("<CurrentVolume>42</CurrentVolume>"));
         assert!(r.contains("<Note>a&lt;b</Note>"));
         assert!(r.contains("</u:GetVolumeResponse>"));

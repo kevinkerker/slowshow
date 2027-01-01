@@ -812,9 +812,8 @@ impl AppState {
 
             let first = sched.draw(cache.index(), &candidates, &config.playback, now, &mut rng)?;
 
-            let pairable = |e: &crate::cache::index::CacheEntry| {
-                !e.is_video() && e.is_portrait() != portrait
-            };
+            let pairable =
+                |e: &crate::cache::index::CacheEntry| !e.is_video() && e.is_portrait() != portrait;
             let first_pairable = cache.index().get(&first).is_some_and(pairable);
 
             if config.pair_mode && first_pairable {
@@ -1723,7 +1722,10 @@ mod tests {
         // die neu geladene Oberflaeche zeigte trotzdem die Diashow.
         let dir = TempDir::new("override");
         let state = AppState::new(&dir.0).unwrap();
-        assert!(state.display_state().slideshow_active, "ohne Zeitplan aktiv");
+        assert!(
+            state.display_state().slideshow_active,
+            "ohne Zeitplan aktiv"
+        );
 
         let schlaf = state.set_display_override(false);
         assert!(!schlaf.slideshow_active);
@@ -1784,7 +1786,10 @@ mod tests {
         let wach = state.set_display_override(true);
         assert!(wach.slideshow_active);
         assert!(!wach.show_night_clock);
-        assert_eq!(wach.brightness, 100, "Wecken heisst: jetzt will jemand sehen");
+        assert_eq!(
+            wach.brightness, 100,
+            "Wecken heisst: jetzt will jemand sehen"
+        );
 
         // Regelt das Geraet die Helligkeit (E-22), fasst auch der Befehl sie
         // nicht an.
@@ -1874,7 +1879,11 @@ mod tests {
         assert_eq!(&bytes[..2], &[0xFF, 0xD8], "fertiges JPEG");
         assert_eq!(
             state.external_info(),
-            Some(("x_1".into(), "Haustuer".into(), "http://ha/klingel.jpg".into()))
+            Some((
+                "x_1".into(),
+                "Haustuer".into(),
+                "http://ha/klingel.jpg".into()
+            ))
         );
 
         assert!(state.end_external(), "es hing");

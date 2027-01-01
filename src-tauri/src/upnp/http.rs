@@ -64,7 +64,10 @@ fn base_url(headers: &HeaderMap) -> String {
 
 async fn device_xml(State(ctx): State<Arc<Ctx>>) -> Response {
     let name = ctx.backend.snapshot().friendly_name;
-    xml(StatusCode::OK, super::description::device_xml(&ctx.udn, &name))
+    xml(
+        StatusCode::OK,
+        super::description::device_xml(&ctx.udn, &name),
+    )
 }
 
 async fn scpd(Path(svc): Path<String>) -> Response {
@@ -113,7 +116,10 @@ async fn control(
             if changed {
                 publish(ctx.clone()).await;
             }
-            xml(StatusCode::OK, soap::response(service.service_type(), &action.name, &out))
+            xml(
+                StatusCode::OK,
+                soap::response(service.service_type(), &action.name, &out),
+            )
         }
         Err((code, text)) => xml(StatusCode::INTERNAL_SERVER_ERROR, soap::fault(code, text)),
     }
@@ -346,7 +352,10 @@ struct Outcome {
 }
 
 fn reply(out: Vec<(&'static str, String)>) -> Result<Outcome, (u16, &'static str)> {
-    Ok(Outcome { out, changed: false })
+    Ok(Outcome {
+        out,
+        changed: false,
+    })
 }
 
 fn did(out: Vec<(&'static str, String)>) -> Result<Outcome, (u16, &'static str)> {
@@ -386,12 +395,18 @@ fn dispatch(
         // SetAVTransportURI laeuft nicht hier durch: es holt ein Bild aus dem
         // Netz und ist deshalb asynchron (`set_transport_uri`, E-52).
         (Service::Avt, "GetTransportInfo") => reply(vec![
-            ("CurrentTransportState", renderer::transport_state(&s).into()),
+            (
+                "CurrentTransportState",
+                renderer::transport_state(&s).into(),
+            ),
             ("CurrentTransportStatus", "OK".into()),
             ("CurrentSpeed", "1".into()),
         ]),
         (Service::Avt, "GetPositionInfo") => reply(vec![
-            ("Track", if s.current_id.is_some() { "1" } else { "0" }.into()),
+            (
+                "Track",
+                if s.current_id.is_some() { "1" } else { "0" }.into(),
+            ),
             ("TrackDuration", "00:00:00".into()),
             ("TrackMetaData", renderer::didl(base, &s)),
             ("TrackURI", renderer::track_uri(base, &s)),
@@ -401,7 +416,10 @@ fn dispatch(
             ("AbsCount", "0".into()),
         ]),
         (Service::Avt, "GetMediaInfo") => reply(vec![
-            ("NrTracks", if s.current_id.is_some() { "1" } else { "0" }.into()),
+            (
+                "NrTracks",
+                if s.current_id.is_some() { "1" } else { "0" }.into(),
+            ),
             ("MediaDuration", "00:00:00".into()),
             ("CurrentURI", renderer::media_uri(base, &s)),
             ("CurrentURIMetaData", renderer::didl(base, &s)),
@@ -504,7 +522,10 @@ async fn event(
                 // warum HA eine Weile nur alle 30 s nachfragt (E-53).
                 return match ctx.subs.renew(sid, timeout) {
                     Some(secs) => {
-                        log::info!("UPnP: Abonnement {} fuer {secs} s verlaengert", short_sid(sid));
+                        log::info!(
+                            "UPnP: Abonnement {} fuer {secs} s verlaengert",
+                            short_sid(sid)
+                        );
                         subscribed(sid, secs)
                     }
                     None => {
@@ -519,12 +540,16 @@ async fn event(
             if header("NT") != Some("upnp:event") {
                 return empty(StatusCode::PRECONDITION_FAILED);
             }
-            let callbacks = header("CALLBACK").map(gena::parse_callbacks).unwrap_or_default();
+            let callbacks = header("CALLBACK")
+                .map(gena::parse_callbacks)
+                .unwrap_or_default();
             if callbacks.is_empty() {
                 return empty(StatusCode::PRECONDITION_FAILED);
             }
             let host = header("host").unwrap_or("localhost").to_string();
-            let (sid, secs) = ctx.subs.subscribe(service, callbacks.clone(), host, timeout);
+            let (sid, secs) = ctx
+                .subs
+                .subscribe(service, callbacks.clone(), host, timeout);
             log::info!(
                 "UPnP: {} abonniert {:?} fuer {secs} s, Rueckruf {}",
                 short_sid(&sid),
@@ -541,7 +566,10 @@ async fn event(
                 for n in initial {
                     let body = gena::property_set(&last_change(service, &n.host, &snapshot));
                     if let Err(e) = gena::send(&ctx2.client, &n, body).await {
-                        log::warn!("UPnP: erste Benachrichtigung an {} scheiterte: {e}", n.callback);
+                        log::warn!(
+                            "UPnP: erste Benachrichtigung an {} scheiterte: {e}",
+                            n.callback
+                        );
                     }
                 }
             });
@@ -623,7 +651,9 @@ mod tests {
     }
 
     async fn body_of(resp: Response) -> String {
-        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
         String::from_utf8(bytes.to_vec()).unwrap()
     }
 
@@ -646,11 +676,18 @@ mod tests {
         let (_, app) = setup();
         let resp = app
             .clone()
-            .oneshot(Request::get("/upnp/device.xml").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::get("/upnp/device.xml")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
-        assert!(resp.headers()["content-type"].to_str().unwrap().starts_with("text/xml"));
+        assert!(resp.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/xml"));
         let xml = body_of(resp).await;
         assert!(xml.contains("<UDN>uuid:test-udn</UDN>"));
         assert!(xml.contains("<friendlyName>Slowshow</friendlyName>"));
@@ -682,7 +719,10 @@ mod tests {
                 .unwrap();
             assert_eq!(resp.status(), StatusCode::OK, "{action}");
             let xml = body_of(resp).await;
-            assert!(xml.contains(&format!("<u:{action}Response")), "{action}: {xml}");
+            assert!(
+                xml.contains(&format!("<u:{action}Response")),
+                "{action}: {xml}"
+            );
         }
         // Pause ist keine Aktion mehr (E-49): Home Assistant zeigt sonst Pause
         // statt Stop, und der Nachtmodus waere in der Oberflaeche unerreichbar.
@@ -701,17 +741,31 @@ mod tests {
         let avt = Service::Avt.service_type();
         let resp = app
             .clone()
-            .oneshot(soap_req("avt", avt, "GetTransportInfo", "<InstanceID>0</InstanceID>"))
+            .oneshot(soap_req(
+                "avt",
+                avt,
+                "GetTransportInfo",
+                "<InstanceID>0</InstanceID>",
+            ))
             .await
             .unwrap();
-        assert!(body_of(resp).await.contains("<CurrentTransportState>PLAYING</CurrentTransportState>"));
+        assert!(body_of(resp)
+            .await
+            .contains("<CurrentTransportState>PLAYING</CurrentTransportState>"));
 
         fake.stop();
         let resp = app
-            .oneshot(soap_req("avt", avt, "GetTransportInfo", "<InstanceID>0</InstanceID>"))
+            .oneshot(soap_req(
+                "avt",
+                avt,
+                "GetTransportInfo",
+                "<InstanceID>0</InstanceID>",
+            ))
             .await
             .unwrap();
-        assert!(body_of(resp).await.contains("<CurrentTransportState>STOPPED</CurrentTransportState>"));
+        assert!(body_of(resp)
+            .await
+            .contains("<CurrentTransportState>STOPPED</CurrentTransportState>"));
     }
 
     #[tokio::test]
@@ -729,8 +783,13 @@ mod tests {
             .await
             .unwrap();
         let xml = body_of(resp).await;
-        assert!(xml.contains("<TrackURI>http://10.0.0.7:8128/upnp/current.jpg?id=abc123</TrackURI>"));
-        assert!(xml.contains("&lt;dc:title&gt;IMG_0001.jpg&lt;/dc:title&gt;"), "{xml}");
+        assert!(
+            xml.contains("<TrackURI>http://10.0.0.7:8128/upnp/current.jpg?id=abc123</TrackURI>")
+        );
+        assert!(
+            xml.contains("&lt;dc:title&gt;IMG_0001.jpg&lt;/dc:title&gt;"),
+            "{xml}"
+        );
     }
 
     #[tokio::test]
@@ -759,7 +818,9 @@ mod tests {
             ))
             .await
             .unwrap();
-        assert!(body_of(resp).await.contains("<CurrentVolume>35</CurrentVolume>"));
+        assert!(body_of(resp)
+            .await
+            .contains("<CurrentVolume>35</CurrentVolume>"));
 
         let resp = app
             .clone()
@@ -807,7 +868,12 @@ mod tests {
     async fn unbekannte_aktion_ist_401() {
         let (_, app) = setup();
         let resp = app
-            .oneshot(soap_req("avt", Service::Avt.service_type(), "Seek", "<InstanceID>0</InstanceID>"))
+            .oneshot(soap_req(
+                "avt",
+                Service::Avt.service_type(),
+                "Seek",
+                "<InstanceID>0</InstanceID>",
+            ))
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
@@ -821,7 +887,12 @@ mod tests {
         let app = Router::new()
             .route(
                 "/klingel.jpg",
-                get(|| async { ([("content-type", "image/jpeg")], vec![0xFFu8, 0xD8, 0xFF, 0xD9]) }),
+                get(|| async {
+                    (
+                        [("content-type", "image/jpeg")],
+                        vec![0xFFu8, 0xD8, 0xFF, 0xD9],
+                    )
+                }),
             )
             .route(
                 "/text.txt",
@@ -853,7 +924,10 @@ mod tests {
             .into_bytes();
             part.extend_from_slice(&[0xFF, 0xD8, 0xFF, 0xD9]);
             part.extend_from_slice(b"\r\n");
-            Some((Ok::<_, std::io::Error>(axum::body::Bytes::from(part)), n + 1))
+            Some((
+                Ok::<_, std::io::Error>(axum::body::Bytes::from(part)),
+                n + 1,
+            ))
         });
         Response::builder()
             .header(
@@ -917,10 +991,7 @@ mod tests {
         let started = std::time::Instant::now();
         let resp = app
             .clone()
-            .oneshot(set_uri(
-                &format!("{base}/strom?authSig=abc"),
-                "",
-            ))
+            .oneshot(set_uri(&format!("{base}/strom?authSig=abc"), ""))
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK, "{}", body_of(resp).await);
@@ -1090,12 +1161,19 @@ mod tests {
         // Leer: angenommen und ignoriert — sonst gaelte der Renderer als kaputt.
         let resp = app.oneshot(set_uri("", "")).await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
-        assert!(fake.calls().is_empty(), "nichts vorgemerkt: {:?}", fake.calls());
+        assert!(
+            fake.calls().is_empty(),
+            "nichts vorgemerkt: {:?}",
+            fake.calls()
+        );
     }
 
     #[test]
     fn dateiname_aus_der_adresse_e_52() {
-        assert_eq!(file_name_of("http://ha:8123/local/klingel.jpg?x=1#f"), "klingel.jpg");
+        assert_eq!(
+            file_name_of("http://ha:8123/local/klingel.jpg?x=1#f"),
+            "klingel.jpg"
+        );
         assert_eq!(
             file_name_of("http://ha:8123/api/camera_proxy/camera.tuer?token=abc"),
             "camera.tuer"
@@ -1205,7 +1283,11 @@ mod tests {
     async fn laufendes_foto_wird_ausgeliefert() {
         let (_, app) = setup();
         let resp = app
-            .oneshot(Request::get("/upnp/current.jpg?id=abc123").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::get("/upnp/current.jpg?id=abc123")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);

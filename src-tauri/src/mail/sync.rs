@@ -8,7 +8,7 @@
 use crate::cache::index::MailMeta;
 use crate::cache::Cache;
 use crate::decode::{self, DecodeError};
-use crate::mail::imap::{self, MailboxConfig, MailError};
+use crate::mail::imap::{self, MailError, MailboxConfig};
 use crate::mail::parse::{is_allowed, message_id_hash, resolve_taken_at, ParsedMail};
 use crate::model::{CacheConfig, MailQuality, Source, SourceKind};
 use std::collections::HashSet;
@@ -157,8 +157,7 @@ pub async fn sync_mailbox(
         return report;
     }
 
-    let mut r =
-        sync_mailbox_batch(source, &mailbox, cache, cfg, now, quota as usize, memory).await;
+    let mut r = sync_mailbox_batch(source, &mailbox, cache, cfg, now, quota as usize, memory).await;
     r.rate_limited = r.checked >= quota as usize;
     r
 }
@@ -328,7 +327,9 @@ fn store_mail(
         // erneuten Abgleich derselben Mail derselbe Schluessel (F2, F8).
         let rel_path = format!("{hash}/{nr}");
 
-        let mut guard = cache.lock().map_err(|_| "Cache-Mutex vergiftet".to_string())?;
+        let mut guard = cache
+            .lock()
+            .map_err(|_| "Cache-Mutex vergiftet".to_string())?;
         let entry = guard
             .store(
                 &source.id,

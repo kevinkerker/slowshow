@@ -32,7 +32,8 @@ use tokio::sync::watch;
 
 /// `SERVER`-Kopfzeile in SSDP und HTTP — UPnP verlangt die Form
 /// `OS/Version UPnP/1.0 Produkt/Version`.
-pub const SERVER_HEADER: &str = concat!("Android/1.0 UPnP/1.0 Slowshow/", env!("CARGO_PKG_VERSION"));
+pub const SERVER_HEADER: &str =
+    concat!("Android/1.0 UPnP/1.0 Slowshow/", env!("CARGO_PKG_VERSION"));
 
 /// Eine zufaellige UUID (Version 4) als Text — fuer UDN und SIDs.
 ///
@@ -191,7 +192,12 @@ impl Backend for AppBackend {
             return;
         }
         // Play heisst: sehen wollen. Ein dunkler Schirm wird dabei geweckt.
-        if !self.app.state::<AppState>().display_state().slideshow_active {
+        if !self
+            .app
+            .state::<AppState>()
+            .display_state()
+            .slideshow_active
+        {
             control::set_screen(&self.app, true, Origin::Upnp);
         }
         control::set_slideshow(&self.app, true, Origin::Upnp);
@@ -303,9 +309,15 @@ mod tests {
         let u = new_uuid();
         assert_eq!(u.len(), 36);
         let teile: Vec<&str> = u.split('-').collect();
-        assert_eq!(teile.iter().map(|t| t.len()).collect::<Vec<_>>(), vec![8, 4, 4, 4, 12]);
+        assert_eq!(
+            teile.iter().map(|t| t.len()).collect::<Vec<_>>(),
+            vec![8, 4, 4, 4, 12]
+        );
         assert!(teile[2].starts_with('4'), "Version 4: {u}");
-        assert!(matches!(teile[3].chars().next(), Some('8' | '9' | 'a' | 'b')), "Variante: {u}");
+        assert!(
+            matches!(teile[3].chars().next(), Some('8' | '9' | 'a' | 'b')),
+            "Variante: {u}"
+        );
         assert_ne!(new_uuid(), u, "zwei Aufrufe, zwei Werte");
     }
 

@@ -140,7 +140,11 @@ mod tests {
         }
         let neueste = log.recent();
         assert_eq!(neueste.first().map(|e| e.at), Some(LOG_LIMIT as i64 + 4));
-        assert_eq!(neueste.last().map(|e| e.at), Some(5), "die ersten fuenf sind weg");
+        assert_eq!(
+            neueste.last().map(|e| e.at),
+            Some(5),
+            "die ersten fuenf sind weg"
+        );
     }
 
     #[test]

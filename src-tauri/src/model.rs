@@ -1291,8 +1291,14 @@ mod tests {
             )
         };
         let mit: Source = serde_json::from_str(&json(r#"["Urlaub"]"#)).unwrap();
-        assert!(!mit.include_root(), "mit Filter fielen die Wurzeldateien weg");
-        assert!(!mit.include_new_subfolders(), "und neue Ordner blieben draussen");
+        assert!(
+            !mit.include_root(),
+            "mit Filter fielen die Wurzeldateien weg"
+        );
+        assert!(
+            !mit.include_new_subfolders(),
+            "und neue Ordner blieben draussen"
+        );
         assert!(mit.excluded_subfolders.is_empty());
 
         let ohne: Source = serde_json::from_str(&json("[]")).unwrap();
@@ -1437,7 +1443,10 @@ mod tests {
         let c: AppConfig = serde_json::from_str(r#"{"intervalSeconds": 45}"#).unwrap();
         assert_eq!(c.interval_seconds, 45);
         assert_eq!(c.smart_home, SmartHomeConfig::default());
-        assert!(!c.smart_home.is_enabled(), "ohne Adresse bleibt alles wie bisher");
+        assert!(
+            !c.smart_home.is_enabled(),
+            "ohne Adresse bleibt alles wie bisher"
+        );
     }
 
     #[test]
@@ -1513,7 +1522,10 @@ mod tests {
 
         c.smart_home.timeout_seconds = 300;
         c.clamp();
-        assert_eq!(c.smart_home.timeout_seconds, 300, "Werte in der Spanne bleiben");
+        assert_eq!(
+            c.smart_home.timeout_seconds, 300,
+            "Werte in der Spanne bleiben"
+        );
     }
 
     #[test]

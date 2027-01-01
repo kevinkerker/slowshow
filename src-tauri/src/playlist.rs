@@ -11,7 +11,7 @@
 //! Diashow, ohne die Reihenfolge der übrigen durcheinanderzubringen (FA-28).
 
 use crate::cache::{CacheEntry, CacheIndex};
-use crate::model::{PlaybackFilter, PlayOrder, TimeFilter};
+use crate::model::{PlayOrder, PlaybackFilter, TimeFilter};
 use std::collections::HashSet;
 
 /// Was in einem Anzeigeschritt auf dem Schirm steht.
@@ -251,7 +251,12 @@ impl Playlist {
     ///
     /// `frame_portrait` beschreibt, wie der Rahmen hängt (E-26) — davon hängt
     /// ab, welches Seitenverhältnis überhaupt gepaart werden kann.
-    pub fn current(&self, pair_mode: bool, frame_portrait: bool, index: &CacheIndex) -> Option<Slide> {
+    pub fn current(
+        &self,
+        pair_mode: bool,
+        frame_portrait: bool,
+        index: &CacheIndex,
+    ) -> Option<Slide> {
         self.slide_at(self.pos, pair_mode, frame_portrait, index)
     }
 
@@ -312,7 +317,12 @@ impl Playlist {
 
     /// Einen Schritt zurück (FA-41). Bewusst immer nur um eine Position,
     /// damit das Zurückwischen im Paar-Modus nicht springt.
-    pub fn back(&mut self, pair_mode: bool, frame_portrait: bool, index: &CacheIndex) -> Option<Slide> {
+    pub fn back(
+        &mut self,
+        pair_mode: bool,
+        frame_portrait: bool,
+        index: &CacheIndex,
+    ) -> Option<Slide> {
         if self.order.is_empty() {
             return None;
         }
@@ -478,7 +488,15 @@ mod tests {
             entry("2", "s", "apfel.jpg"),
             entry("3", "s", "Bild.jpg"),
         ]);
-        let o = build_order(&idx, &sources(&["s"]), PlayOrder::FileName, false, &PlaybackFilter::default(), 0, 1);
+        let o = build_order(
+            &idx,
+            &sources(&["s"]),
+            PlayOrder::FileName,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            1,
+        );
         assert_eq!(o, vec!["2", "3", "1"]);
     }
 
@@ -492,7 +510,15 @@ mod tests {
         c.remote_mtime = Some(200); // kein EXIF -> Rückfall auf mtime
         let idx = index_of(vec![a, b, c]);
 
-        let o = build_order(&idx, &sources(&["s"]), PlayOrder::Chronological, false, &PlaybackFilter::default(), 0, 1);
+        let o = build_order(
+            &idx,
+            &sources(&["s"]),
+            PlayOrder::Chronological,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            1,
+        );
         assert_eq!(o, vec!["2", "3", "1"]);
     }
 
@@ -504,7 +530,15 @@ mod tests {
         b.remote_mtime = Some(100);
         let idx = index_of(vec![a, b]);
         assert_eq!(
-            build_order(&idx, &sources(&["s"]), PlayOrder::Chronological, false, &PlaybackFilter::default(), 0, 1),
+            build_order(
+                &idx,
+                &sources(&["s"]),
+                PlayOrder::Chronological,
+                false,
+                &PlaybackFilter::default(),
+                0,
+                1
+            ),
             vec!["2", "1"]
         );
     }
@@ -516,9 +550,33 @@ mod tests {
                 .map(|i| entry(&format!("{i:02}"), "s", "x.jpg"))
                 .collect(),
         );
-        let a = build_order(&idx, &sources(&["s"]), PlayOrder::Random, false, &PlaybackFilter::default(), 0, 12345);
-        let b = build_order(&idx, &sources(&["s"]), PlayOrder::Random, false, &PlaybackFilter::default(), 0, 12345);
-        let c = build_order(&idx, &sources(&["s"]), PlayOrder::Random, false, &PlaybackFilter::default(), 0, 99999);
+        let a = build_order(
+            &idx,
+            &sources(&["s"]),
+            PlayOrder::Random,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            12345,
+        );
+        let b = build_order(
+            &idx,
+            &sources(&["s"]),
+            PlayOrder::Random,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            12345,
+        );
+        let c = build_order(
+            &idx,
+            &sources(&["s"]),
+            PlayOrder::Random,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            99999,
+        );
 
         assert_eq!(a, b, "gleicher Seed -> gleiche Reihenfolge");
         assert_ne!(a, c, "anderer Seed -> andere Reihenfolge");
@@ -536,7 +594,15 @@ mod tests {
             entry("1", "aktiv", "a.jpg"),
             entry("2", "aus", "b.jpg"),
         ]);
-        let o = build_order(&idx, &sources(&["aktiv"]), PlayOrder::FileName, false, &PlaybackFilter::default(), 0, 1);
+        let o = build_order(
+            &idx,
+            &sources(&["aktiv"]),
+            PlayOrder::FileName,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            1,
+        );
         assert_eq!(o, vec!["1"]);
     }
 
@@ -546,7 +612,15 @@ mod tests {
         b.excluded = true;
         let idx = index_of(vec![entry("1", "s", "a.jpg"), b]);
         assert_eq!(
-            build_order(&idx, &sources(&["s"]), PlayOrder::FileName, false, &PlaybackFilter::default(), 0, 1),
+            build_order(
+                &idx,
+                &sources(&["s"]),
+                PlayOrder::FileName,
+                false,
+                &PlaybackFilter::default(),
+                0,
+                1
+            ),
             vec!["1"]
         );
     }
@@ -579,7 +653,10 @@ mod tests {
         let idx = index_of(vec![entry("a", "s", "a"), entry("b", "s", "b")]);
         let mut pl = Playlist::new();
         pl.replace(vec!["a".into(), "b".into()], 1);
-        assert_eq!(pl.back(false, false, &idx), Some(Slide::Single { id: "b".into() }));
+        assert_eq!(
+            pl.back(false, false, &idx),
+            Some(Slide::Single { id: "b".into() })
+        );
     }
 
     #[test]
@@ -737,7 +814,15 @@ mod tests {
             .map(|i| entry(&format!("{i:02}"), "s", "x.jpg"))
             .collect();
         let idx_vorher = index_of(vorher.clone());
-        let alt = build_order(&idx_vorher, &sources(&["s"]), PlayOrder::Random, false, &PlaybackFilter::default(), 0, 4242);
+        let alt = build_order(
+            &idx_vorher,
+            &sources(&["s"]),
+            PlayOrder::Random,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            4242,
+        );
 
         let mut nachher = vorher;
         nachher.push(entry("neu", "s", "neu.jpg"));
@@ -767,7 +852,15 @@ mod tests {
                 .map(|i| entry(&format!("{i:02}"), "s", "x.jpg"))
                 .collect(),
         );
-        let zufall = build_order(&idx, &sources(&["s"]), PlayOrder::Random, false, &PlaybackFilter::default(), 0, 99);
+        let zufall = build_order(
+            &idx,
+            &sources(&["s"]),
+            PlayOrder::Random,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            99,
+        );
         let sortiert: Vec<String> = (0..30).map(|i| format!("{i:02}")).collect();
         assert_ne!(
             zufall, sortiert,
@@ -782,7 +875,15 @@ mod tests {
                 .map(|i| entry(&format!("{i:02}"), "s", "x.jpg"))
                 .collect(),
         );
-        let o = build_order(&idx, &sources(&["s"]), PlayOrder::Random, false, &PlaybackFilter::default(), 0, 0);
+        let o = build_order(
+            &idx,
+            &sources(&["s"]),
+            PlayOrder::Random,
+            false,
+            &PlaybackFilter::default(),
+            0,
+            0,
+        );
         assert_eq!(o.len(), 10);
         assert_eq!(o.iter().collect::<HashSet<_>>().len(), 10);
     }
@@ -814,14 +915,24 @@ mod tests {
     /// Unix-Zeit fuer den 1. Juli des Jahres.
     fn im_jahr(year: i32) -> i64 {
         use chrono::{TimeZone, Utc};
-        Utc.with_ymd_and_hms(year, 7, 1, 12, 0, 0).unwrap().timestamp()
+        Utc.with_ymd_and_hms(year, 7, 1, 12, 0, 0)
+            .unwrap()
+            .timestamp()
     }
 
     #[test]
     fn voreinstellung_zeigt_alles() {
         let f = PlaybackFilter::default();
-        assert!(matches_filter(&mit_datum("a", Some(im_jahr(1987))), &f, HEUTE));
-        assert!(matches_filter(&mit_datum("b", Some(im_jahr(2025))), &f, HEUTE));
+        assert!(matches_filter(
+            &mit_datum("a", Some(im_jahr(1987))),
+            &f,
+            HEUTE
+        ));
+        assert!(matches_filter(
+            &mit_datum("b", Some(im_jahr(2025))),
+            &f,
+            HEUTE
+        ));
         assert!(
             matches_filter(&mit_datum("c", None), &f, HEUTE),
             "ohne Aufnahmedatum darf ein Bild nicht stillschweigend verschwinden"
@@ -835,9 +946,21 @@ mod tests {
             include_undated: false,
             ..Default::default()
         };
-        assert!(matches_filter(&mit_datum("a", Some(im_jahr(1987))), &f, HEUTE));
-        assert!(matches_filter(&mit_datum("b", Some(im_jahr(1999))), &f, HEUTE));
-        assert!(!matches_filter(&mit_datum("c", Some(im_jahr(2001))), &f, HEUTE));
+        assert!(matches_filter(
+            &mit_datum("a", Some(im_jahr(1987))),
+            &f,
+            HEUTE
+        ));
+        assert!(matches_filter(
+            &mit_datum("b", Some(im_jahr(1999))),
+            &f,
+            HEUTE
+        ));
+        assert!(!matches_filter(
+            &mit_datum("c", Some(im_jahr(2001))),
+            &f,
+            HEUTE
+        ));
     }
 
     #[test]
@@ -848,7 +971,11 @@ mod tests {
             time: TimeFilter::Years(vec![]),
             ..Default::default()
         };
-        assert!(matches_filter(&mit_datum("a", Some(im_jahr(1987))), &f, HEUTE));
+        assert!(matches_filter(
+            &mit_datum("a", Some(im_jahr(1987))),
+            &f,
+            HEUTE
+        ));
     }
 
     #[test]
@@ -873,8 +1000,16 @@ mod tests {
             include_undated: false,
             ..Default::default()
         };
-        assert!(matches_filter(&mit_datum("neu", Some(HEUTE - 30 * 86_400)), &f, HEUTE));
-        assert!(!matches_filter(&mit_datum("alt", Some(HEUTE - 400 * 86_400)), &f, HEUTE));
+        assert!(matches_filter(
+            &mit_datum("neu", Some(HEUTE - 30 * 86_400)),
+            &f,
+            HEUTE
+        ));
+        assert!(!matches_filter(
+            &mit_datum("alt", Some(HEUTE - 400 * 86_400)),
+            &f,
+            HEUTE
+        ));
     }
 
     #[test]
@@ -886,8 +1021,16 @@ mod tests {
             include_undated: false,
             ..Default::default()
         };
-        assert!(matches_filter(&mit_datum("a", Some(im_jahr(2026))), &f, HEUTE));
-        assert!(!matches_filter(&mit_datum("b", Some(im_jahr(2025))), &f, HEUTE));
+        assert!(matches_filter(
+            &mit_datum("a", Some(im_jahr(2026))),
+            &f,
+            HEUTE
+        ));
+        assert!(!matches_filter(
+            &mit_datum("b", Some(im_jahr(2025))),
+            &f,
+            HEUTE
+        ));
     }
 
     #[test]
@@ -896,8 +1039,16 @@ mod tests {
             senders: vec!["Oma@Example.ORG".into()],
             ..Default::default()
         };
-        assert!(matches_filter(&mit_absender("a", "oma@example.org"), &f, HEUTE));
-        assert!(!matches_filter(&mit_absender("b", "opa@example.org"), &f, HEUTE));
+        assert!(matches_filter(
+            &mit_absender("a", "oma@example.org"),
+            &f,
+            HEUTE
+        ));
+        assert!(!matches_filter(
+            &mit_absender("b", "opa@example.org"),
+            &f,
+            HEUTE
+        ));
     }
 
     #[test]
@@ -908,7 +1059,11 @@ mod tests {
             senders: vec!["oma@example.org".into()],
             ..Default::default()
         };
-        assert!(!matches_filter(&mit_datum("a", Some(im_jahr(2025))), &f, HEUTE));
+        assert!(!matches_filter(
+            &mit_datum("a", Some(im_jahr(2025))),
+            &f,
+            HEUTE
+        ));
     }
 
     #[test]

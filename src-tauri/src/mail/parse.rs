@@ -136,7 +136,11 @@ const MIME_SKIP: &[&str] = &["heic", "heif", "avif"];
 ///
 /// Bei Widerspruch zwischen Endung und Inhaltstyp gewinnt die Endung, sofern
 /// sie ausdrücklich ausgeschlossen ist — siehe unten.
-fn classify_attachment(ctype: Option<&str>, subtype: Option<&str>, name: &str) -> (FileClass, String) {
+fn classify_attachment(
+    ctype: Option<&str>,
+    subtype: Option<&str>,
+    name: &str,
+) -> (FileClass, String) {
     // Ausdrücklich ausgeschlossene Endungen gewinnen gegen den Inhaltstyp.
     //
     // Ein Absender, dessen Programm HEIC als `image/jpeg` deklariert, ist
@@ -349,8 +353,16 @@ mod tests {
 
     #[test]
     fn jahreszahl_lehnt_unsinn_ab() {
-        assert_eq!(year_from_subject("Bilder 0815"), None, "zu frueh fuer Fotos");
-        assert_eq!(year_from_subject("Nummer 12345"), None, "keine laengere Zahl anschneiden");
+        assert_eq!(
+            year_from_subject("Bilder 0815"),
+            None,
+            "zu frueh fuer Fotos"
+        );
+        assert_eq!(
+            year_from_subject("Nummer 12345"),
+            None,
+            "keine laengere Zahl anschneiden"
+        );
         assert_eq!(year_from_subject("Ohne Zahl"), None);
         assert_eq!(year_from_subject("Jahr 3000"), None, "ueber der Obergrenze");
     }
@@ -366,12 +378,18 @@ mod tests {
     #[test]
     fn aufnahmedatum_folgt_der_rangfolge() {
         // EXIF gewinnt immer.
-        assert_eq!(resolve_taken_at(Some(111), Some(222), "Urlaub 1987"), Some(111));
+        assert_eq!(
+            resolve_taken_at(Some(111), Some(222), "Urlaub 1987"),
+            Some(111)
+        );
         // Ohne EXIF schlaegt die Jahreszahl den Empfang -- sonst waere ein
         // gescanntes Foto von 1987 auf heute datiert.
         let aus_betreff = resolve_taken_at(None, Some(222), "Urlaub 1987").unwrap();
         assert_eq!(aus_betreff, year_to_timestamp(1987));
-        assert_ne!(aus_betreff, 222, "der Empfang darf die Jahreszahl nicht ueberstimmen");
+        assert_ne!(
+            aus_betreff, 222,
+            "der Empfang darf die Jahreszahl nicht ueberstimmen"
+        );
         // Ohne beides bleibt der Empfang.
         assert_eq!(resolve_taken_at(None, Some(222), "ohne Jahr"), Some(222));
         assert_eq!(resolve_taken_at(None, None, "ohne Jahr"), None);
@@ -383,7 +401,10 @@ mod tests {
         assert!(is_allowed("oma@example.org", &liste));
         assert!(is_allowed("  OMA@EXAMPLE.ORG  ", &liste));
         assert!(!is_allowed("fremd@example.org", &liste));
-        assert!(!is_allowed("oma@example.org", &[]), "leere Liste laesst niemanden durch");
+        assert!(
+            !is_allowed("oma@example.org", &[]),
+            "leere Liste laesst niemanden durch"
+        );
     }
 
     /// Mail mit einem eingebetteten Bild ohne Dateinamen — so verschickt es
@@ -508,6 +529,10 @@ mod tests {
             (FileClass::Image, "foto.png".to_string())
         );
         let (class, _) = classify_attachment(None, None, "vertrag.pdf");
-        assert_eq!(class, FileClass::Irrelevant, "PDF ist kein Bild und kein Video");
+        assert_eq!(
+            class,
+            FileClass::Irrelevant,
+            "PDF ist kein Bild und kein Video"
+        );
     }
 }

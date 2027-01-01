@@ -163,7 +163,11 @@ mod imp {
         Ok(current)
     }
 
-    fn list_level(app: &AppHandle, root: &FsUri, path: &str) -> Result<Vec<SubfolderEntry>, DavError> {
+    fn list_level(
+        app: &AppHandle,
+        root: &FsUri,
+        path: &str,
+    ) -> Result<Vec<SubfolderEntry>, DavError> {
         let fs = app.android_fs();
         let dir = resolve(app, root, path)?;
         let entries = fs
@@ -330,8 +334,14 @@ mod tests {
         let e = root_unreadable("No directory or permission");
         let text = e.to_string();
         assert!(text.contains("Ordnerfreigabe fehlt"), "{text}");
-        assert!(text.contains("Bearbeiten"), "der Weg zur Behebung steht dabei");
-        assert!(text.contains("No directory or permission"), "die Ursache bleibt lesbar");
+        assert!(
+            text.contains("Bearbeiten"),
+            "der Weg zur Behebung steht dabei"
+        );
+        assert!(
+            text.contains("No directory or permission"),
+            "die Ursache bleibt lesbar"
+        );
     }
 
     #[test]
@@ -346,8 +356,13 @@ mod tests {
         assert!(!text.contains("content://"), "keine Adresse in der Meldung");
 
         let e = read_failed("permission denied");
-        assert!(matches!(e, DavError::Url(_)), "andere Fehler bleiben Einzelfehler");
-        assert!(e.to_string().contains("Datei nicht lesbar: permission denied"));
+        assert!(
+            matches!(e, DavError::Url(_)),
+            "andere Fehler bleiben Einzelfehler"
+        );
+        assert!(e
+            .to_string()
+            .contains("Datei nicht lesbar: permission denied"));
     }
 
     #[test]

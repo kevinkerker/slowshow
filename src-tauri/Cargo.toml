@@ -4,7 +4,7 @@ version = "1.9.6"
 edition = "2021"
 description = "Digitaler Bilderrahmen fuer Android-Tablets"
 license = "Apache-2.0"
-rust-version = "1.77"
+rust-version = "1.83"
 
 [lib]
 name = "slowshow_lib"

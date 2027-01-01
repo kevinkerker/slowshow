@@ -141,7 +141,11 @@ impl RemoteClient {
             return c.list(filter).await;
         }
         let all = FolderFilter::all();
-        let filter = if matches!(self, Self::Nextcloud(_)) { &all } else { filter };
+        let filter = if matches!(self, Self::Nextcloud(_)) {
+            &all
+        } else {
+            filter
+        };
         let dav = self.dav().expect("entfernte Quelle hat einen DAV-Client");
         let base = webdav::base_path(dav.base_url())?;
         let mut result = Listing::default();
@@ -224,7 +228,9 @@ impl RemoteClient {
         let mut entries = match self {
             Self::Local(c) => c.subfolders(path).await?,
             Self::Nextcloud(_) => {
-                return Err(DavError::Url("Nextcloud-Alben haben keine Unterordner".into()))
+                return Err(DavError::Url(
+                    "Nextcloud-Alben haben keine Unterordner".into(),
+                ))
             }
             Self::WebDav(dav) => {
                 let base = webdav::base_path(dav.base_url())?;
@@ -244,7 +250,10 @@ impl RemoteClient {
                     }
                     // Ein unlesbarer Unterordner soll die Liste nicht
                     // verhindern; er erscheint dann nur ohne Vermerke.
-                    let children = dav.propfind(&dav.url_for(&rel), 1).await.unwrap_or_default();
+                    let children = dav
+                        .propfind(&dav.url_for(&rel), 1)
+                        .await
+                        .unwrap_or_default();
                     let inner: Vec<(String, bool)> = children
                         .iter()
                         .filter(|c| webdav::relative_path(&c.href, &base).as_deref() != Some(&rel))
@@ -283,7 +292,6 @@ impl RemoteClient {
     ///
     /// Nextcloud nutzt dabei die Preview-API (E-03), WebDAV lädt das Original,
     /// lokale Ordner lesen über SAF.
-
     pub async fn fetch(
         &self,
         file: &RemoteFile,

@@ -430,7 +430,12 @@ mod tests {
         }
     }
 
-    fn entry(id: &str, added_at: i64, last_shown: Option<i64>, taken_at: Option<i64>) -> CacheEntry {
+    fn entry(
+        id: &str,
+        added_at: i64,
+        last_shown: Option<i64>,
+        taken_at: Option<i64>,
+    ) -> CacheEntry {
         CacheEntry {
             id: id.into(),
             source_id: "s".into(),
@@ -513,7 +518,10 @@ mod tests {
 
     #[test]
     fn urne_fuellt_sich_nach_dem_durchlauf_neu() {
-        let idx = index_of(vec![entry("a", OLD, None, None), entry("b", OLD, None, None)]);
+        let idx = index_of(vec![
+            entry("a", OLD, None, None),
+            entry("b", OLD, None, None),
+        ]);
         let candidates = ids(&["a", "b"]);
         let mut sched = Scheduler::new();
         let mut rng = FixedRandom::new(&[0.1]);
@@ -706,7 +714,10 @@ mod tests {
 
     #[test]
     fn neues_bild_wird_in_den_laufenden_durchlauf_eingemischt() {
-        let idx = index_of(vec![entry("a", OLD, None, None), entry("b", OLD, None, None)]);
+        let idx = index_of(vec![
+            entry("a", OLD, None, None),
+            entry("b", OLD, None, None),
+        ]);
         let candidates = ids(&["a", "b"]);
         let mut sched = Scheduler::new();
         let mut rng = FixedRandom::new(&[0.0]);
@@ -724,7 +735,10 @@ mod tests {
 
     #[test]
     fn entferntes_bild_verlaesst_urne_und_historie() {
-        let idx = index_of(vec![entry("a", OLD, None, None), entry("b", OLD, None, None)]);
+        let idx = index_of(vec![
+            entry("a", OLD, None, None),
+            entry("b", OLD, None, None),
+        ]);
         let candidates = ids(&["a", "b"]);
         let mut sched = Scheduler::new();
         let mut rng = FixedRandom::new(&[0.0]);
@@ -753,7 +767,9 @@ mod tests {
         let erstes = sched
             .draw(&idx, &candidates, &plain(), NOW, &mut rng)
             .unwrap();
-        sched.draw(&idx, &candidates, &plain(), NOW, &mut rng).unwrap();
+        sched
+            .draw(&idx, &candidates, &plain(), NOW, &mut rng)
+            .unwrap();
 
         assert_eq!(sched.back(), Some(erstes));
     }
@@ -788,7 +804,10 @@ mod tests {
     #[test]
     fn durchlauf_neu_starten_leert_die_urne() {
         // Wartung F2.
-        let idx = index_of(vec![entry("a", OLD, None, None), entry("b", OLD, None, None)]);
+        let idx = index_of(vec![
+            entry("a", OLD, None, None),
+            entry("b", OLD, None, None),
+        ]);
         let candidates = ids(&["a", "b"]);
         let mut sched = Scheduler::new();
         let mut rng = FixedRandom::new(&[0.0]);
@@ -876,11 +895,15 @@ mod tests {
 
         // Zwei Schritte vorwärts: muss exakt second, dann third liefern
         assert_eq!(
-            sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).as_deref(),
+            sched
+                .draw(&idx, &candidates, &cfg, NOW, &mut rng)
+                .as_deref(),
             Some(second.as_str())
         );
         assert_eq!(
-            sched.draw(&idx, &candidates, &cfg, NOW, &mut rng).as_deref(),
+            sched
+                .draw(&idx, &candidates, &cfg, NOW, &mut rng)
+                .as_deref(),
             Some(third.as_str())
         );
         // Danach erst ein neues Bild (fourth)

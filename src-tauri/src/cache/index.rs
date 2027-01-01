@@ -833,7 +833,7 @@ mod tests {
             mk("early", Some(base - 7200)), // 2h davor -> draussen bei +-1h
             mk("p1", Some(base - 1800)),    // -30m
             mk("anchor", Some(base)),
-            mk("p2", Some(base + 600)),     // +10m
+            mk("p2", Some(base + 600)), // +10m
             mk("undated", None),
         ]);
         let enabled: HashSet<String> = ["s1".to_string()].into_iter().collect();
@@ -843,8 +843,12 @@ mod tests {
         assert_eq!(ids, vec!["p1", "anchor", "p2"]);
 
         // Ohne Datum -> leer
-        assert!(idx.nearby_photos("undated", &enabled, Some(3600), 10).is_empty());
+        assert!(idx
+            .nearby_photos("undated", &enabled, Some(3600), 10)
+            .is_empty());
         // Nur 1 Treffer (kein Nachbar) -> leer
-        assert!(idx.nearby_photos("early", &enabled, Some(3600), 10).is_empty());
+        assert!(idx
+            .nearby_photos("early", &enabled, Some(3600), 10)
+            .is_empty());
     }
 }
