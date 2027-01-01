@@ -341,19 +341,28 @@ const sourceNames = computed<Record<string, string>>(() => {
   return out
 })
 
+let momentLoadSeq = 0
+
 async function loadMomentPhotos(id: string | undefined) {
   momentOpen.value = false
   momentPreviewIndex.value = null
   clearMomentTimer()
   syncZoomSuspended()
   if (!id) {
-    momentPhotos.value = []
+    // Zwischen `nextSlide()` und `refreshInfo()` ist `currentEntry` für einen
+    // Tick leer — Button dabei nicht ausblenden, sonst blinkt er bei jedem Wechsel.
+    if (!show.hasImages) {
+      momentLoadSeq++
+      momentPhotos.value = []
+    }
     return
   }
+  const seq = ++momentLoadSeq
   try {
-    momentPhotos.value = await api.nearbyPhotos(id)
+    const photos = await api.nearbyPhotos(id)
+    if (seq === momentLoadSeq) momentPhotos.value = photos
   } catch {
-    momentPhotos.value = []
+    if (seq === momentLoadSeq) momentPhotos.value = []
   }
 }
 
