@@ -1,7 +1,7 @@
 {
   "name": "slowshow",
   "private": true,
-  "version": "1.9.3",
+  "version": "1.9.4",
   "type": "module",
   "description": "Digitaler Bilderrahmen fuer Android-Tablets (Tauri 2 + Vue 3)",
   "license": "Apache-2.0",
