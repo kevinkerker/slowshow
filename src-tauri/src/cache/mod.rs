@@ -139,6 +139,14 @@ impl Cache {
             dirty: false,
         };
         cache.drop_entries_without_file();
+        let upgraded = cache.index.invalidate_for_resolution_upgrade();
+        if upgraded > 0 {
+            cache.dirty = true;
+            log::info!(
+                "Cache-Auflösung auf E-102 (lange Displaykante) migriert: {upgraded} Fotos für einmaligen Neu-Sync markiert"
+            );
+            let _ = cache.flush();
+        }
         Ok(cache)
     }
 

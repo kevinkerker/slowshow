@@ -186,9 +186,16 @@ pub enum DeltaState {
     Unchanged,
 }
 
+/// Aktuelle Auflösungs-Schema-Version des Caches (E-102: lange Displaykante `edge × edge`).
+pub const CURRENT_RESOLUTION_VERSION: u32 = 2;
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CacheIndex {
+    /// Schema-Stand der Cache-Zielauflösung (E-102). Ältere Indizes (< 2)
+    /// lösen einmalig einen Voll-Resync für Nicht-Mail-Fotos aus.
+    #[serde(default)]
+    pub resolution_version: u32,
     /// id -> Eintrag.
     entries: HashMap<String, CacheEntry>,
     /// Aus `entries` ableitbar, daher nicht persistiert.
@@ -198,7 +205,30 @@ pub struct CacheIndex {
 
 impl CacheIndex {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            resolution_version: CURRENT_RESOLUTION_VERSION,
+            ..Self::default()
+        }
+    }
+
+    /// Setzt Delta-Stempel aller Nicht-Mail-Fotos einmalig zurück, damit der
+    /// nächste Sync sie in der neuen Display-Kantenauflösung neu skaliert (E-102).
+    pub fn invalidate_for_resolution_upgrade(&mut self) -> usize {
+        if self.resolution_version >= CURRENT_RESOLUTION_VERSION {
+            return 0;
+        }
+        let mut count = 0;
+        for entry in self.entries.values_mut() {
+            if entry.is_video() || entry.mail.is_some() {
+                continue;
+            }
+            entry.etag = None;
+            entry.remote_size = None;
+            entry.remote_mtime = None;
+            count += 1;
+        }
+        self.resolution_version = CURRENT_RESOLUTION_VERSION;
+        count
     }
 
     /// Baut den Sekundärindex nach dem Laden aus JSON wieder auf.

@@ -493,6 +493,7 @@
     "title": "Aufnahmeort",
     "close": "Schließen",
     "offline": "Karte benötigt eine Internetverbindung.",
+    "loadFailed": "Karte konnte nicht geladen werden.",
     "openInApp": "In Karten-App öffnen",
     "noApp": "Keine Karten-App auf diesem Gerät gefunden.",
     "mapCredit": "OpenFreeMap © OpenMapTiles · © OpenStreetMap · © GeoNames",

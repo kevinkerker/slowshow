@@ -493,6 +493,7 @@
     "title": "Location",
     "close": "Close",
     "offline": "Map requires an internet connection.",
+    "loadFailed": "Map could not be loaded.",
     "openInApp": "Open in Maps",
     "noApp": "No maps app found on this device.",
     "mapCredit": "OpenFreeMap © OpenMapTiles · © OpenStreetMap · © GeoNames",

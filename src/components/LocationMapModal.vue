@@ -82,7 +82,9 @@ async function initMap() {
     map.on('movestart', resetAutoClose)
     map.on('zoomstart', resetAutoClose)
     map.on('error', (ev: { error?: unknown }) => {
-      if (!map.isStyleLoaded() && ev?.error) {
+      // Nur bei echtem Style-/Netzwerkfehler vor dem ersten Render in den Fallback
+      // wechseln, nicht bei einzelnen fehlenden Kacheln.
+      if (!map.isStyleLoaded() && ev?.error && !online.value) {
         mapFailed.value = true
         destroyMap()
       }
@@ -192,7 +194,7 @@ onUnmounted(() => {
               <circle cx="12" cy="11" r="2.2" />
             </svg>
           </div>
-          <p class="offline-title">{{ t('map.offline') }}</p>
+          <p class="offline-title">{{ online ? t('map.loadFailed') : t('map.offline') }}</p>
           <p class="offline-coords">{{ coordsText }}</p>
         </div>
         <p v-if="openError" class="open-error">{{ t('map.noApp') }}</p>

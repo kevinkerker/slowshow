@@ -445,28 +445,27 @@ impl AppState {
             .store(width.max(height), Ordering::Relaxed);
     }
 
-    /// Cache-Parameter mit der Displayaufloesung als Obergrenze (NF-12, R-03).
+    /// Cache-Parameter mit der langen Displaykante auf beiden Achsen (NF-12, E-102).
     ///
-    /// Die Voreinstellung 2560x1600 stammt aus einer Zeit, in der niemand
-    /// wusste, worauf das laufen wuerde. Auf einem 1920x1200-Tablet sind das
-    /// 16 MB je dekodiertem Bild statt 9 — Speicher, den die WebView haelt und
-    /// der auf dem Schirm nicht ankommt. Genau daran hat Android den Renderer
-    /// abgeschossen (R-03).
-    ///
-    /// Gedeckelt wird mit der **laengsten** Kante auf beiden Achsen, nicht
-    /// achsweise: der Rahmen kann hochkant haengen (E-26), und ein quadratischer
-    /// Deckel gilt fuer beide Lagen. `fit_within` behaelt das Seitenverhaeltnis
-    /// bei, ein Bild wird dadurch nie verzerrt und nie groesser als noetig.
-    ///
-    /// Wirkt beim Aufbereiten, also erst fuer neu geholte Bilder. Was schon im
-    /// Cache liegt, behaelt seine Groesse bis zum naechsten Abgleich.
+    /// Statt fester `2560 × 1600`-Kappung skaliert `fit_within` auf die echte
+    /// lange Displaykante (`edge × edge`, gedeckelt auf 3840 px — z. B.
+    /// `2880 × 2880` auf dem Xiaomi Pad 6). So liegen 4:3-Fotos in vollen
+    /// `2880 × 2160` im Cache (1:1 scharf bei „Ausfüllen“ + Ken Burns), und
+    /// kleinere Displays (z. B. 1920×1200) bleiben weiterhin gedeckelt (R-03).
     pub fn effective_cache_config(&self) -> crate::model::CacheConfig {
+        const MAX_CACHE_EDGE_PX: u32 = 3840;
         let mut cache = self.config_snapshot().cache;
         let edge = self.display_edge_px.load(Ordering::Relaxed);
-        if edge > 0 {
-            cache.target_width = cache.target_width.min(edge);
-            cache.target_height = cache.target_height.min(edge);
-        }
+        let target = if edge > 0 {
+            edge.min(MAX_CACHE_EDGE_PX)
+        } else {
+            cache
+                .target_width
+                .max(cache.target_height)
+                .min(MAX_CACHE_EDGE_PX)
+        };
+        cache.target_width = target;
+        cache.target_height = target;
         cache
     }
 
@@ -1579,36 +1578,38 @@ mod tests {
         let dir = TempDir::new("displaygroesse");
         let state = AppState::new(&dir.0).unwrap();
 
-        // Ohne Meldung bleibt die eingestellte Groesse stehen — ein Deckel von
-        // null waere ein leeres Bild.
+        // Ohne Meldung gilt die lange Kante der Voreinstellung auf beiden Achsen (E-102).
         let ohne = state.effective_cache_config();
-        assert_eq!((ohne.target_width, ohne.target_height), (2560, 1600));
+        assert_eq!((ohne.target_width, ohne.target_height), (2560, 2560));
 
-        // 1920x1200-Tablet: 2560 faellt auf 1920, 1600 bleibt darunter.
+        // 1920x1200-Tablet: lange Kante 1920 auf beiden Achsen.
         state.set_display_size(1920, 1200);
         let mit = state.effective_cache_config();
-        assert_eq!((mit.target_width, mit.target_height), (1920, 1600));
+        assert_eq!((mit.target_width, mit.target_height), (1920, 1920));
 
-        // Hochkant gemeldet muss derselbe Deckel herauskommen: der Rahmen darf
-        // gedreht haengen (E-26), das Foto wird davon nicht kleiner.
+        // Hochkant gemeldet muss derselbe Wert herauskommen (E-26).
         state.set_display_size(1200, 1920);
         let hochkant = state.effective_cache_config();
         assert_eq!(
             (hochkant.target_width, hochkant.target_height),
-            (1920, 1600)
+            (1920, 1920)
         );
     }
 
     #[test]
-    fn zielgroesse_wird_nie_hochgesetzt_nf_12() {
-        // Ein grosses Display darf die Einstellung nicht ueberschreiben —
-        // sonst waere aus einem Deckel eine Vorgabe geworden.
+    fn zielgroesse_deckelt_auf_4k_e_102() {
         let dir = TempDir::new("displaygroesse-gross");
         let state = AppState::new(&dir.0).unwrap();
-        state.set_display_size(3840, 2160);
 
-        let c = state.effective_cache_config();
-        assert_eq!((c.target_width, c.target_height), (2560, 1600));
+        // Xiaomi Pad 6 (2880x1800) bekommt volle 2880x2880 fuer scharfes Ausfuellen.
+        state.set_display_size(2880, 1800);
+        let xiaomi = state.effective_cache_config();
+        assert_eq!((xiaomi.target_width, xiaomi.target_height), (2880, 2880));
+
+        // Oberhalb von 4K greift der 3840-px-Deckel.
+        state.set_display_size(5120, 2880);
+        let cap = state.effective_cache_config();
+        assert_eq!((cap.target_width, cap.target_height), (3840, 3840));
     }
 
     #[test]
