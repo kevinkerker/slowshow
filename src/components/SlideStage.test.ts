@@ -171,6 +171,38 @@ describe('SlideStage — Livebild (E-67)', () => {
     expect(events[events.length - 1]).toEqual([0, 34])
   })
 
+  it('startet ein beendetes Video beim Wechsel nicht erneut (Hold Last Frame)', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'vid3' } as Slide,
+        fitMode: 'contain',
+        transitionEnabled: true,
+        transitionMs: 800,
+        kenBurns: false,
+        isVideo: true,
+        playing: false,
+        muted: true,
+      },
+    })
+    await w.vm.$nextTick()
+    const videoEl = w.get('.layer.visible video').element as HTMLVideoElement
+    Object.defineProperty(videoEl, 'ended', { value: true, configurable: true })
+    const playSpy = vi.spyOn(videoEl, 'play').mockResolvedValue(undefined)
+    const pauseSpy = vi.spyOn(videoEl, 'pause').mockImplementation(() => {})
+
+    // Reaktiver Toggle von playing oder erneutes canplay darf ein beendetes Video
+    // nicht auf Frame 0 zurücksetzen.
+    await w.setProps({ playing: true })
+    await w.get('.layer.visible video').trigger('canplay')
+    expect(playSpy).not.toHaveBeenCalled()
+    expect(pauseSpy).toHaveBeenCalled()
+
+    // Explizites replayVideo startet trotzdem wieder bei 0.
+    ;(w.vm as unknown as { replayVideo: () => void }).replayVideo()
+    expect(videoEl.currentTime).toBe(0)
+    expect(playSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('pausiert Ken Burns wenn playing false ist', async () => {
     const w = mount(SlideStage, {
       props: {

@@ -124,7 +124,7 @@ watch(
   () => {
     const activeEl = frontVideoElement()
     for (const el of videoRefs.value) {
-      if (props.playing === false || el !== activeEl) el.pause()
+      if (props.playing === false || el !== activeEl || el.ended) el.pause()
       else void el.play().catch(() => {})
     }
   },
@@ -273,7 +273,7 @@ function onVideoCanPlay(e: Event) {
   if (!el) return
   el.muted = props.muted ?? true
   emitVideoTime(el)
-  if (props.playing !== false) {
+  if (props.playing !== false && !el.ended) {
     void el.play().catch(() => {})
   }
 }
