@@ -92,6 +92,8 @@ export interface OverlayConfig {
   showExcludeButton: OverlayVisibility
   /** Drehen-Knopf — Foto um 90° im Uhrzeigersinn drehen (E-94). */
   showRotateButton?: OverlayVisibility
+  /** Video-Steuerung oben mittig (Play/Pause, Replay, Ton, Zeit, E-96, E-104). */
+  showVideoControls?: OverlayVisibility
   /** Hinweis, wenn Fotos auf Freigabe warten (F4, E-31). */
   showQuarantineHint: boolean
   /** Ziffern oder Zeiger für die Uhr über dem Foto (E-20). */
@@ -305,6 +307,8 @@ export interface AppConfig {
   smartCrop: boolean
   /** Videoclips (MP4, MOV, WebM) in der Diashow einbeziehen (FA-11, E-88). */
   includeVideos: boolean
+  /** Videos automatisch abspielen oder als Standbild im Foto-Intervall zeigen (E-104). */
+  videoAutoplay?: boolean
   /** Maximale Videogröße in Bytes (E-88, Standard 50 MB). */
   maxVideoBytes: number
   /** Altlast, ohne Wirkung seit E-80 — nur zur Abwärtskompatibilität im Schema. */

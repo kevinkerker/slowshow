@@ -203,6 +203,32 @@ describe('SlideStage — Livebild (E-67)', () => {
     expect(playSpy).toHaveBeenCalledTimes(1)
   })
 
+  it('startet Videos ohne Autoplay (playing=false) nicht automatisch (E-104)', async () => {
+    const w = mount(SlideStage, {
+      props: {
+        slide: { kind: 'single', id: 'vid4' } as Slide,
+        fitMode: 'contain',
+        transitionEnabled: false,
+        transitionMs: 0,
+        kenBurns: false,
+        isVideo: true,
+        playing: false,
+        muted: true,
+      },
+    })
+    await w.vm.$nextTick()
+    const video = w.get('.layer.visible video')
+    expect(video.attributes('autoplay')).toBeUndefined()
+    const videoEl = video.element as HTMLVideoElement
+    const playSpy = vi.spyOn(videoEl, 'play').mockResolvedValue(undefined)
+
+    await video.trigger('canplay')
+    expect(playSpy).not.toHaveBeenCalled()
+
+    await w.setProps({ playing: true })
+    expect(playSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('pausiert Ken Burns wenn playing false ist', async () => {
     const w = mount(SlideStage, {
       props: {

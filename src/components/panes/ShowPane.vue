@@ -492,6 +492,18 @@ function orderLabel(order: PlayOrder): string {
 
       <SettingRow
         v-if="cfg.includeVideos"
+        :label="t('show.videoAutoplay')"
+        :hint="t('show.videoAutoplayHint')"
+      >
+        <ToggleSwitch
+          :model-value="cfg.videoAutoplay ?? true"
+          :label="t('show.videoAutoplay')"
+          @update:model-value="(v) => store.patch((d) => (d.videoAutoplay = v))"
+        />
+      </SettingRow>
+
+      <SettingRow
+        v-if="cfg.includeVideos"
         :label="t('show.maxVideoBytes')"
         :hint="t('show.maxVideoBytesHint')"
       >
@@ -644,6 +656,24 @@ function orderLabel(order: PlayOrder): string {
             class="ss-segment"
             :class="{ active: (cfg.overlays.showRotateButton ?? 'onTap') === m }"
             @click="store.patch((d) => (d.overlays.showRotateButton = m))"
+          >
+            {{ t(`overlayMode.${m}`) }}
+          </button>
+        </div>
+      </SettingRow>
+
+      <SettingRow
+        v-if="cfg.includeVideos"
+        :label="t('show.showVideoControls')"
+        :hint="t('show.showVideoControlsHint')"
+      >
+        <div class="ss-segmented">
+          <button
+            v-for="m in OVERLAY_MODES"
+            :key="m"
+            class="ss-segment"
+            :class="{ active: (cfg.overlays.showVideoControls ?? 'onTap') === m }"
+            @click="store.patch((d) => (d.overlays.showVideoControls = m))"
           >
             {{ t(`overlayMode.${m}`) }}
           </button>

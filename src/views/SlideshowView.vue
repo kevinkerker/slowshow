@@ -78,7 +78,9 @@ const hasOnTapOverlays = computed(() => {
     o.showExcludeButton,
     o.showRotateButton ?? 'onTap',
   ].some((v) => v === 'onTap')
-  return anyOnTap || momentPhotos.value.length > 0 || currentIsVideo.value
+  const videoControlsOnTap =
+    currentIsVideo.value && (o.showVideoControls ?? 'onTap') === 'onTap'
+  return anyOnTap || momentPhotos.value.length > 0 || videoControlsOnTap
 })
 
 const showClock = computed(() =>
@@ -202,23 +204,48 @@ const focalPoints = computed<Record<string, { x: number; y: number }>>(() => {
 const VIDEO_MAX_SECONDS = 60
 const slideStageRef = ref<InstanceType<typeof SlideStage> | null>(null)
 const currentIsVideo = computed(() => currentEntry.value?.mediaKind === 'video')
+const videoAutoplay = computed(() => cfg.value?.videoAutoplay ?? true)
+const videoControlsMode = computed(() => cfg.value?.overlays.showVideoControls ?? 'onTap')
 const videoMuted = ref(true)
+/** Wurde das aktuelle Video gestartet (sofort bei Autoplay, sonst erst per Play, E-104)? */
+const videoStarted = ref(true)
 /** Lokale Pause nur für das laufende Video (wird beim Bildwechsel zurückgesetzt, E-96). */
 const videoPaused = ref(false)
 const videoCurrentTime = ref(0)
 const videoDuration = ref(0)
-const videoEffectivePlaying = computed(() => show.playing && !videoPaused.value)
+const videoEffectivePlaying = computed(() => show.playing && videoStarted.value && !videoPaused.value)
 const videoPlaying = computed(
-  () => show.playing && !videoPaused.value && !show.suspended && !show.zoomSuspended && active.value,
-)
-/** Kompakte Video-Steuerung oben mittig (E-96): bei Tipp oder dauerhaft bei Pause. */
-const showVideoControls = computed(
   () =>
-    currentIsVideo.value &&
-    active.value &&
-    show.hasImages &&
-    momentPreviewIndex.value === null &&
-    (overlaysRevealed.value || videoPaused.value || !show.playing),
+    show.playing &&
+    videoStarted.value &&
+    !videoPaused.value &&
+    !show.suspended &&
+    !show.zoomSuspended &&
+    active.value,
+)
+/** Kompakte Video-Steuerung oben mittig (E-96, E-104): folgt overlays.showVideoControls. */
+const showVideoControls = computed(() => {
+  if (
+    !currentIsVideo.value ||
+    !active.value ||
+    !show.hasImages ||
+    momentPreviewIndex.value !== null
+  ) {
+    return false
+  }
+  const mode = videoControlsMode.value
+  if (mode === 'off') return false
+  if (mode === 'on') return true
+  return overlaysRevealed.value || videoPaused.value || !show.playing
+})
+
+watch(
+  videoAutoplay,
+  (auto) => {
+    if (!auto && videoCurrentTime.value === 0) videoStarted.value = false
+    else if (auto) videoStarted.value = true
+  },
+  { immediate: true },
 )
 const videoTimeText = computed(() =>
   videoDuration.value > 0
@@ -232,6 +259,15 @@ function onVideoTime(current: number, duration: number) {
 }
 
 async function toggleVideoPlay() {
+  if (!videoStarted.value) {
+    videoStarted.value = true
+    videoPaused.value = false
+    if (!show.playing) await show.togglePlaying()
+    syncZoomSuspended()
+    show.restartTimer()
+    revealOverlays()
+    return
+  }
   if (!show.playing) {
     videoPaused.value = false
     await show.togglePlaying()
@@ -243,6 +279,7 @@ async function toggleVideoPlay() {
 }
 
 async function replayVideo() {
+  videoStarted.value = true
   videoPaused.value = false
   if (!show.playing) await show.togglePlaying()
   syncZoomSuspended()
@@ -622,6 +659,7 @@ watch(
   () => {
     gestures.resetZoom()
     videoMuted.value = true
+    videoStarted.value = videoAutoplay.value
     videoPaused.value = false
     videoCurrentTime.value = 0
     videoDuration.value = 0
@@ -717,7 +755,10 @@ onMounted(async () => {
     async () => {
       show.dispose()
       await show.start(
-        () => (currentIsVideo.value ? VIDEO_MAX_SECONDS : (cfg.value?.intervalSeconds ?? 30)),
+        () =>
+          currentIsVideo.value && videoStarted.value
+            ? VIDEO_MAX_SECONDS
+            : (cfg.value?.intervalSeconds ?? 30),
         () => active.value,
       )
     },

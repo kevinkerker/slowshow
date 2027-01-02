@@ -331,7 +331,7 @@ function idsOf(slide: Slide | null): string[] {
               :src="videoUrl(id)"
               :poster="TRANSPARENT_POSTER"
               :muted="index !== front || (props.muted ?? true)"
-              :autoplay="index === front"
+              :autoplay="index === front && props.playing !== false"
               playsinline
               preload="auto"
               draggable="false"

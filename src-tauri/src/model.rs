@@ -340,6 +340,9 @@ pub struct OverlayConfig {
     /// Drehen-Knopf — Foto um 90° im Uhrzeigersinn drehen (E-94).
     #[serde(default = "default_overlay_on_tap")]
     pub show_rotate_button: OverlayVisibility,
+    /// Video-Steuerung oben mittig (Play/Pause, Replay, Ton, Zeit, E-96, E-104).
+    #[serde(default = "default_overlay_on_tap")]
+    pub show_video_controls: OverlayVisibility,
     /// Hinweis, wenn Fotos auf Freigabe warten (F4, E-31).
     ///
     /// Abschaltbar, weil eine dauerhafte Einblendung der Ruhe des Entwurfs
@@ -383,6 +386,7 @@ impl Default for OverlayConfig {
             show_settings_button: OverlayVisibility::On,
             show_exclude_button: OverlayVisibility::On,
             show_rotate_button: OverlayVisibility::OnTap,
+            show_video_controls: OverlayVisibility::OnTap,
             show_quarantine_hint: true,
             clock_style: ClockStyle::Digital,
             clock_zone: OverlayZone::BottomLeft,
@@ -688,6 +692,9 @@ pub struct AppConfig {
     /// Kurze Videoclips (MP4, MOV, WebM) in der Diashow abspielen (FA-11, E-88).
     #[serde(default)]
     pub include_videos: bool,
+    /// Videos automatisch abspielen (true) oder als Standbild im Foto-Intervall zeigen (E-104).
+    #[serde(default = "default_true")]
+    pub video_autoplay: bool,
     /// Maximale Dateigröße eines gecachten Videos in Bytes (E-88, Standard 50 MB).
     #[serde(default = "default_max_video_bytes")]
     pub max_video_bytes: u64,
@@ -751,6 +758,7 @@ impl Default for AppConfig {
             ken_burns: false,
             smart_crop: true,
             include_videos: false,
+            video_autoplay: true,
             max_video_bytes: default_max_video_bytes(),
             protect_settings: true,
             orientation: Orientation::default(),
@@ -1149,6 +1157,8 @@ mod tests {
         assert_eq!(o.show_settings_button, OverlayVisibility::On);
         assert_eq!(o.show_exclude_button, OverlayVisibility::On);
         assert_eq!(o.show_rotate_button, OverlayVisibility::OnTap);
+        assert_eq!(o.show_video_controls, OverlayVisibility::OnTap);
+        assert!(AppConfig::default().video_autoplay);
     }
 
     #[test]
